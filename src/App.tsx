@@ -90,6 +90,23 @@ function flagOn(flags: Record<string, unknown> | null, clave: string): boolean {
   return flags === null ? true : Boolean(flags[clave]);
 }
 
+// ¿Está corriendo como app instalada, y no como pestaña del navegador?
+// Cubre los tres casos con los que puede llegar alguien:
+//  - `display-mode: standalone` → PWA instalada (Android, escritorio) y
+//    también el APK, porque un TWA se reporta como standalone.
+//  - `android-app://` en el referrer → específico del TWA; redundante con lo
+//    anterior, pero es la señal inequívoca de que viene del APK.
+//  - `navigator.standalone` → Safari en iOS, que no implementa el media query.
+// Guarda contra `window` indefinido: src/prerender.tsx renderiza en Node.
+function esAppInstalada(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches === true
+    || document.referrer.startsWith('android-app://')
+    || (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 // ── Layout autenticado: monta el shell una vez y rutea con <Outlet/> ──
 function AuthLayout() {
   const {
@@ -661,7 +678,16 @@ export default function App() {
   return (
     <AppContext.Provider value={ctx}>
       <Routes>
-        <Route path="/" element={<Navigate to={session ? '/home' : '/landing'} replace />} />
+        {/* El landing es una pieza de MARKETING: existe para convencer a
+            alguien que llegó de Google o de un anuncio. Dentro de la app
+            instalada (o del APK, que es un TWA) no tiene sentido — esa
+            persona ya se convenció, instalarla fue la conversión. Ahí la raíz
+            va directo a login. En el navegador, sin instalar, sigue yendo al
+            landing de siempre. */}
+        <Route
+          path="/"
+          element={<Navigate to={session ? '/home' : (esAppInstalada() ? '/login' : '/landing')} replace />}
+        />
 
         {/* Landing: pública, pero SIN el guard de PublicOnly — el logo del
             sidebar manda acá aunque haya sesión (ver AppSidebar), así que
