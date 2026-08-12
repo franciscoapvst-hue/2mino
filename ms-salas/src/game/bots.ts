@@ -4,6 +4,7 @@
 // Un bot juega la primera ficha jugable de su mano (de izquierda a
 // derecha) y pasa automáticamente si no tiene ninguna.
 
+import { randomInt } from 'node:crypto';
 import {
   aplicarJugada, aplicarPase, aplicarTomar, marcarListo, getExtremos, puedeJugar,
 } from './logic';
@@ -47,7 +48,14 @@ const NOMBRES_BOT = [
 export function nombresDeBot(cantidad: number): string[] {
   const baraja = [...NOMBRES_BOT];
   for (let i = baraja.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    // `randomInt` y no `Math.random()`: SonarQube marca los PRNG débiles como
+    // security hotspot (typescript:S2245) y el Quality Gate exige que el 100%
+    // de los hotspots nuevos estén revisados, así que un Math.random() acá
+    // rompía el pipeline y bloqueaba el deploy. Para nombres de bot no hay
+    // riesgo real de seguridad — pero randomInt es de la stdlib de Node, no
+    // cuesta nada (se llama a lo sumo 22 veces por partida) y evita tener que
+    // revisar el hotspot a mano en cada análisis.
+    const j = randomInt(i + 1);
     [baraja[i], baraja[j]] = [baraja[j], baraja[i]];
   }
   return baraja.slice(0, cantidad);
