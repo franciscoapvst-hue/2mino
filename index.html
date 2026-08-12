@@ -31,6 +31,14 @@
     <link rel="canonical" href="https://2mino.online/" />
     <meta name="theme-color" content="#0a0f0d" />
 
+    <!-- PWA: hace la web instalable ("Añadir a pantalla de inicio") y es el
+         REQUISITO para empaquetarla como APK con un TWA — Bubblewrap lee de
+         acá el nombre, los iconos y los colores. Ver docs/PLAN_APK.md.
+         Los iconos los genera scripts/generar-iconos.mjs con la misma ficha
+         del favicon, para no tener dos identidades visuales. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
     <!-- Open Graph / Twitter. `og.png` (1200x630) lo genera
          `scripts/generar-og.mjs` con la paleta y la geometría de ficha reales
          de la app; es un artefacto estable commiteado en public/, no se
