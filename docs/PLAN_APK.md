@@ -109,6 +109,82 @@ deploy** que responde 200 y con `Content-Type: application/json`.
 
 ---
 
+## Estado real del entorno (probado el 2026-08-12)
+
+Se instaló Bubblewrap y se corrió contra esta máquina. Lo que se encontró:
+
+| | |
+|---|---|
+| Bubblewrap CLI | ✅ instalado (`npm i -g @bubblewrap/cli`) |
+| Android SDK | ✅ completo en `%LOCALAPPDATA%\Android\Sdk` — `cmdline-tools/latest`, `build-tools/36.0.0`, platforms android-35 y android-37.0 |
+| JDK 17 | ❌ **no está** |
+| Manifest en producción | ✅ `200 application/manifest+json` |
+
+### El bloqueo: Bubblewrap exige JDK 17
+
+`bubblewrap doctor` rechaza el JDK 25 que Android Studio trae en `jbr`:
+
+```
+ERROR Unsupported jdk version. Please download "OpenJDK 17(LTS)"
+```
+
+Y no hay ningún otro JDK instalado en el sistema.
+
+**La salida más simple es dejar que Bubblewrap instale el suyo.** En el primer
+uso pregunta *"Do you want Bubblewrap to install the JDK (recommended)?"* — con
+responder **Y** lo descarga y lo configura solo. No hay que instalar nada a
+mano.
+
+> Si `doctor` también se queja del `androidSdkPath`, es un efecto secundario
+> del JDK inválido: el SDK de esta máquina está completo. Volver a correr
+> `bubblewrap doctor` una vez resuelto el JDK.
+
+### Por qué estos comandos los corres tú
+
+Bubblewrap es **interactivo de punta a punta**: pregunta por el JDK, después
+por dominio, nombre, id de paquete, colores e iconos, y al final por la
+contraseña del keystore. En una terminal sin entrada estándar falla con
+`ERR_USE_AFTER_CLOSE: readline was closed`, así que no se puede automatizar.
+
+## Los comandos
+
+```bash
+bubblewrap init --manifest https://2mino.online/manifest.webmanifest
+```
+
+Casi todo lo toma del manifest; alcanza con aceptar lo que propone. Las
+respuestas que importan:
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Instalar el JDK? | **Y** — resuelve el bloqueo de arriba |
+| Domain | `2mino.online` |
+| Application name | `2mino — Dominó dominicano online` |
+| Short name | `2mino` |
+| Application ID | `online.2mino.app` — **permanente**, no se cambia después de publicar |
+| Display mode | `standalone` |
+| Theme / status bar color | `#0a0f0d` |
+| Icon URL | `https://2mino.online/icon-512.png` |
+| Maskable icon URL | `https://2mino.online/icon-maskable-512.png` |
+| Signing key | crear uno nuevo, con una contraseña **tuya** |
+
+```bash
+bubblewrap build      # genera el .apk (para probar) y el .aab (para Play)
+bubblewrap install    # opcional: lo instala en un teléfono conectado por USB
+```
+
+### Después del build: assetlinks.json
+
+Bubblewrap imprime su contenido al terminar. Va en
+`public/.well-known/assetlinks.json`, se deploya, y se verifica que responda
+200 en `https://2mino.online/.well-known/assetlinks.json`.
+
+Sin eso el TWA abre **con la barra de Chrome a la vista**. Y lo de más arriba:
+si usas Play App Signing, el SHA-256 es el de **Play**, no el de tu keystore
+local.
+
+---
+
 ## Alternativa sin instalar nada: PWABuilder
 
 Si no querés instalar Android Studio para probar:
