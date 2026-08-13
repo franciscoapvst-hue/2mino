@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.dosmino.app",
+      "sha256_cert_fingerprints": [
+        "8B:CF:F7:53:BD:72:18:31:16:EF:37:C5:AE:B1:02:95:DB:7F:38:15:5A:3B:23:4C:52:A7:AC:57:06:DD:26:1F"
+      ]
+    }
+  }
+]
