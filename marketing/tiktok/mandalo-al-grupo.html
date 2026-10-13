@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2mino · TikTok "Mándalo al grupo"</title>
+<!--
+  Video publicitario vertical para TikTok (concepto #1 de docs/PLAN_VIDEOS.md).
+  1080×1920, 30 s. Todo se pinta desde renderAt(t): la animación es una función
+  pura del tiempo, así que se puede saltar a cualquier segundo (?t=19) y
+  exportar cuadro por cuadro sin depender del reloj del navegador.
+
+  Controles: espacio = play/pausa · ←/→ = ±0.5 s · Z = zonas seguras de TikTok.
+  Los efectos de sonido se sintetizan con Web Audio (ver CUES); suenan al
+  primer clic, y "⬇ Audio .wav" baja la pista exacta para mezclarla con el MP4.
+  ?export=1 quita los controles y deja el lienzo a 1:1 para capturar cuadros.
+-->
+<style>
+:root {
+  --bg: #0a0f0d;
+  --surface: #111815;
+  --ink: #f2ede3;
+  --muted: #b6beb4;
+  --amber: #ef9f2e;
+  --amber-hi: #f7ad3f;
+  --amber-ink: #201400;
+  --teal: #34d3b4;
+  --bone: #f1e8d6;
+  --pip: #20180f;
+  --font: "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #050706; color: var(--ink); font-family: var(--font); overflow: hidden; }
+
+/* ── Lienzo ─────────────────────────────────────────────── */
+#viewport { position: fixed; inset: 0 0 64px 0; overflow: hidden; }
+body.export #viewport { inset: 0; display: block; }
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px; overflow: hidden;
+  background: var(--bg); transform-origin: center center;
+}
+body.export #stage { left: 0; top: 0; transform: none !important; }
+.layer { position: absolute; inset: 0; will-change: transform, opacity; }
+
+#bg {
+  background:
+    radial-gradient(70% 45% at 30% 18%, rgba(239, 159, 46, 0.16) 0%, transparent 70%),
+    radial-gradient(90% 60% at 60% 85%, rgba(52, 211, 180, 0.07) 0%, transparent 70%),
+    var(--bg);
+}
+
+/* ── Subtítulos ─────────────────────────────────────────── */
+.cap {
+  position: absolute; left: 90px; right: 90px; top: 175px;
+  text-align: center; font-weight: 800; font-size: 78px; line-height: 1.06;
+  letter-spacing: -0.025em; color: var(--ink);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75), 0 2px 4px rgba(0, 0, 0, 0.6);
+  opacity: 0; text-wrap: balance;
+}
+.cap em { font-style: normal; color: var(--amber-hi); }
+.cap small {
+  display: block; margin-top: 18px; font-size: 40px; font-weight: 650;
+  letter-spacing: 0; color: var(--muted);
+}
+
+/* ── Ficha ──────────────────────────────────────────────── */
+.bone { display: block; width: 100%; height: 100%; overflow: visible; }
+.bone-body { fill: var(--bone); stroke: rgba(0, 0, 0, 0.12); stroke-width: 2; }
+.bone-div { stroke: rgba(30, 22, 12, 0.24); stroke-width: 4; stroke-linecap: round; }
+.bone .pip { fill: var(--pip); }
+.tile {
+  position: absolute; left: 0; top: 0;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+  will-change: transform, opacity;
+}
+
+/* ── Teléfono / chat ────────────────────────────────────── */
+#phone {
+  position: absolute; left: 170px; top: 440px; width: 740px; height: 1140px;
+  border-radius: 72px; padding: 12px; background: #030504;
+  box-shadow: 0 0 0 2px rgba(242, 237, 227, 0.10), 0 60px 120px -30px rgba(0, 0, 0, 0.9),
+              0 0 160px -40px rgba(239, 159, 46, 0.25);
+  transform-origin: 50% 40%;
+}
+.screen { position: relative; width: 100%; height: 100%; border-radius: 60px; overflow: hidden; background: #0d1311; }
+.chat-head {
+  position: absolute; left: 0; right: 0; top: 0; height: 150px;
+  padding: 54px 30px 0; display: flex; align-items: center; gap: 20px;
+  background: #141c19; border-bottom: 1px solid rgba(242, 237, 227, 0.07); z-index: 2;
+}
+.chat-head .back { font-size: 44px; color: var(--muted); margin-right: -4px; }
+.group-av {
+  width: 68px; height: 68px; border-radius: 50%; background: var(--amber);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.group-av .tile-mini { width: 44px; height: 22px; }
+.chat-head h3 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
+.chat-head p { font-size: 22px; color: var(--muted); margin-top: 2px; }
+.chat-body {
+  position: absolute; left: 0; right: 0; top: 150px; bottom: 112px; overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(242, 237, 227, 0.025) 0 2px, transparent 3px) 0 0 / 46px 46px,
+    #0d1311;
+}
+.chat-input {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 112px;
+  padding: 18px 24px 30px; display: flex; gap: 16px; align-items: center; background: #141c19;
+}
+.chat-input .field {
+  flex: 1; height: 62px; border-radius: 31px; background: #1e2824;
+  padding: 0 26px; display: flex; align-items: center; font-size: 26px; color: rgba(182, 190, 180, 0.6);
+}
+.chat-input .send { width: 62px; height: 62px; border-radius: 50%; background: var(--amber); }
+
+.msg {
+  position: absolute; max-width: 560px; padding: 14px 20px 34px;
+  border-radius: 26px; font-size: 31px; line-height: 1.28; color: var(--ink);
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.25); will-change: transform, opacity;
+}
+.msg.in { left: 22px; background: #1d2723; border-top-left-radius: 8px; transform-origin: 0 100%; }
+.msg.out { right: 22px; background: #3a2a10; border-top-right-radius: 8px; transform-origin: 100% 100%; }
+.msg .who { display: block; font-size: 23px; font-weight: 700; margin-bottom: 2px; }
+.msg .time { position: absolute; right: 18px; bottom: 9px; font-size: 19px; font-style: normal; color: rgba(242, 237, 227, 0.5); }
+.msg.link { padding: 8px 8px 34px; width: 540px; }
+.msg.link .txt { padding: 12px 12px 0; }
+.msg.link u { color: var(--teal); text-underline-offset: 4px; }
+.card { border-radius: 18px; overflow: hidden; background: #24190a; }
+.card-img {
+  position: relative; height: 230px;
+  background:
+    radial-gradient(120% 90% at 24% 10%, rgba(239, 159, 46, 0.22) 0%, transparent 50%),
+    radial-gradient(140% 120% at 50% 45%, #123227 0%, #0b1f18 60%, #071510 100%);
+  display: flex; align-items: center; justify-content: center; gap: 26px;
+}
+.card-img .wm { font-size: 70px; font-weight: 800; letter-spacing: -0.03em; }
+.card-img .bone-wrap { width: 150px; height: 75px; transform: rotate(-8deg); filter: drop-shadow(0 8px 12px rgba(0,0,0,.5)); }
+.card-txt { padding: 16px 20px 18px; }
+.card-txt b { display: block; font-size: 28px; }
+.card-txt span { display: block; font-size: 23px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+.card-txt i { display: block; font-style: normal; font-size: 21px; color: rgba(182, 190, 180, 0.75); margin-top: 6px; }
+
+.tap {
+  position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.38); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
+  opacity: 0; pointer-events: none; z-index: 5;
+}
+.tap-ring { position: absolute; inset: -6px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.7); }
+
+/* Pantalla de invitación de 2mino dentro del teléfono */
+#invite {
+  position: absolute; inset: 0; z-index: 3; padding: 150px 48px 0; text-align: center;
+  background:
+    radial-gradient(120% 70% at 24% 6%, rgba(239, 159, 46, 0.18) 0%, transparent 50%),
+    radial-gradient(140% 110% at 50% 40%, #123227 0%, #0b1f18 60%, #071510 100%);
+}
+.inv-brand { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 46px; font-weight: 800; letter-spacing: -0.03em; }
+.inv-brand span, .wordmark span { color: var(--amber); }
+.inv-bones { position: relative; height: 210px; margin-top: 40px; }
+.inv-bones .b1, .inv-bones .b2 { position: absolute; width: 200px; height: 100px; left: 50%; top: 50%; filter: drop-shadow(0 12px 18px rgba(0,0,0,.5)); }
+.inv-bones .b1 { transform: translate(-90%, -60%) rotate(-14deg); }
+.inv-bones .b2 { transform: translate(-10%, -30%) rotate(10deg); }
+.inv-title { font-size: 54px; font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; margin-top: 22px; }
+.inv-chips { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+.inv-chips span {
+  font-size: 22px; font-weight: 650; padding: 8px 16px; border-radius: 20px;
+  background: rgba(242, 237, 227, 0.08); color: var(--ink);
+}
+.seats { display: flex; justify-content: center; gap: 26px; margin-top: 44px; }
+.seat { width: 104px; text-align: center; }
+.seat .av {
+  width: 92px; height: 92px; margin: 0 auto; border-radius: 50%;
+  border: 3px dashed rgba(242, 237, 227, 0.25); display: grid; place-items: center;
+  font-size: 38px; font-weight: 800; position: relative;
+}
+.seat .av .fill { position: absolute; inset: -3px; border-radius: 50%; display: grid; place-items: center; }
+.seat .av.a .fill { background: var(--amber); color: var(--amber-ink); }
+.seat .av.b .fill { background: var(--teal); color: #052019; }
+.seat p { font-size: 22px; color: var(--muted); margin-top: 8px; }
+.inv-btn {
+  position: relative; margin: 50px auto 0; width: 560px; height: 108px; border-radius: 54px;
+  background: var(--amber); color: var(--amber-ink); font-size: 36px; font-weight: 800;
+  display: grid; place-items: center; box-shadow: 0 14px 34px -10px rgba(239, 159, 46, 0.7);
+}
+.inv-btn > span { position: absolute; }
+.spinner {
+  display: inline-block; width: 30px; height: 30px; margin-right: 14px; vertical-align: -4px;
+  border-radius: 50%; border: 4px solid rgba(32, 20, 0, 0.25); border-top-color: var(--amber-ink);
+}
+.inv-note { font-size: 24px; color: var(--muted); margin-top: 24px; }
+.inv-full { font-size: 30px; font-weight: 800; color: var(--teal); margin-top: 18px; opacity: 0; }
+
+#stopwatch {
+  position: absolute; top: 62px; left: 50%; z-index: 6; transform: translateX(-50%);
+  padding: 10px 24px; border-radius: 30px; background: rgba(5, 8, 7, 0.82);
+  border: 2px solid rgba(242, 237, 227, 0.14); font-size: 34px; font-weight: 800;
+  font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0;
+}
+#stopwatch.done { border-color: var(--teal); color: var(--teal); }
+
+/* ── Mesa ───────────────────────────────────────────────── */
+#table { transform-origin: 420px 400px; opacity: 0; }
+.felt {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(90% 55% at 22% 12%, rgba(239, 159, 46, 0.16) 0%, transparent 55%),
+    radial-gradient(120% 80% at 50% 52%, #143a2d 0%, #0c2219 55%, #06120d 100%);
+}
+.felt::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(75% 60% at 50% 52%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+#score {
+  position: absolute; left: 50%; top: 380px; transform: translate(-50%, 0);
+  display: flex; align-items: center; gap: 18px; padding: 14px 30px; border-radius: 40px;
+  background: rgba(5, 10, 8, 0.72); border: 2px solid rgba(242, 237, 227, 0.12);
+  font-size: 32px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+#score .ta { color: var(--amber-hi); }
+#score .tb { color: var(--teal); }
+#score .lbl { font-size: 22px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+#score .to { font-size: 22px; font-weight: 700; color: var(--muted); padding-left: 16px; border-left: 2px solid rgba(242,237,227,.15); }
+
+.player { position: absolute; width: 0; height: 0; }
+.player .av {
+  position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 46px; font-weight: 800;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.6);
+}
+.player.a .av { background: var(--amber); color: var(--amber-ink); }
+.player.b .av { background: var(--teal); color: #052019; }
+.player .ring {
+  position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%;
+  border: 5px solid var(--amber-hi); opacity: 0; box-shadow: 0 0 30px rgba(247, 173, 63, 0.55);
+}
+.player .name {
+  position: absolute; left: -120px; width: 240px; top: 64px; text-align: center;
+  font-size: 27px; font-weight: 750; color: var(--ink); text-shadow: 0 2px 6px rgba(0,0,0,.6);
+}
+.player .name small { color: var(--muted); font-weight: 650; }
+
+.backs { position: absolute; display: flex; gap: 7px; transform: translateX(-50%); }
+.backs i {
+  width: 28px; height: 54px; border-radius: 7px; background: #15241e;
+  border: 2px solid rgba(242, 237, 227, 0.28); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45);
+  background-image: radial-gradient(circle, rgba(239, 159, 46, 0.7) 0 3px, transparent 4px);
+}
+.pill {
+  position: absolute; padding: 10px 22px; border-radius: 24px; font-size: 28px; font-weight: 800;
+  background: rgba(5, 10, 8, 0.85); border: 2px solid rgba(242, 237, 227, 0.18);
+  white-space: nowrap; opacity: 0;
+}
+.bubble {
+  position: absolute; max-width: 470px; padding: 14px 24px 16px; border-radius: 26px;
+  background: rgba(10, 16, 13, 0.92); border: 2px solid rgba(242, 237, 227, 0.12);
+  font-size: 33px; font-weight: 650; line-height: 1.22; white-space: nowrap; opacity: 0;
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.7);
+}
+.bubble b { display: block; font-size: 22px; font-weight: 800; letter-spacing: 0.02em; margin-bottom: 2px; }
+.bubble.a b { color: var(--amber-hi); }
+.bubble.b b { color: var(--teal); }
+
+.ghost {
+  position: absolute; border-radius: 10px;
+  border: 4px dashed var(--amber-hi); opacity: 0; box-shadow: 0 0 24px rgba(247, 173, 63, 0.45);
+}
+.endglow {
+  position: absolute; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 12px;
+  border: 5px solid var(--amber-hi); opacity: 0;
+  box-shadow: 0 0 34px 6px rgba(247, 173, 63, 0.6), inset 0 0 18px rgba(247, 173, 63, 0.4);
+}
+#arc { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: visible; pointer-events: none; }
+#arc path { fill: none; stroke: var(--amber-hi); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(247,173,63,.8)); }
+.shock {
+  position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  border: 8px solid var(--amber-hi); opacity: 0;
+}
+.particle { position: absolute; border-radius: 50%; opacity: 0; }
+#stamp {
+  position: absolute; left: 490px; top: 1075px; padding: 14px 44px 20px; border-radius: 30px;
+  background: var(--amber); color: var(--amber-ink); font-size: 116px; font-weight: 900;
+  letter-spacing: -0.03em; white-space: nowrap; opacity: 0;
+  box-shadow: 0 30px 60px -16px rgba(0, 0, 0, 0.75), 0 0 0 6px rgba(32, 20, 0, 0.9), 0 0 90px rgba(239, 159, 46, 0.55);
+}
+#plus {
+  position: absolute; left: 0; top: 0; font-size: 96px; font-weight: 900; color: var(--amber-hi);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.7); opacity: 0; white-space: nowrap;
+}
+#flash { background: radial-gradient(60% 40% at 74% 52%, rgba(247, 173, 63, 0.95), rgba(239, 159, 46, 0.35) 45%, transparent 75%); opacity: 0; mix-blend-mode: screen; }
+
+/* ── Cierre ─────────────────────────────────────────────── */
+#cta { text-align: center; }
+#cta > * { position: absolute; left: 70px; right: 90px; opacity: 0; }
+.lockup { top: 470px; display: flex; align-items: center; justify-content: center; gap: 30px; }
+.lockup svg { width: 150px; height: 150px; filter: drop-shadow(0 16px 30px rgba(239,159,46,.35)); }
+.wordmark { font-size: 150px; font-weight: 850; letter-spacing: -0.045em; line-height: 1; }
+.cta-h { top: 720px; font-size: 104px; font-weight: 850; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+.cta-h em { font-style: normal; color: var(--amber-hi); }
+.cta-btn {
+  top: 1030px; margin: 0 auto; left: 0 !important; right: 0 !important; width: 760px; transform-origin: center;
+  padding: 34px 0 38px; border-radius: 70px; background: var(--amber); color: var(--amber-ink);
+  font-size: 50px; font-weight: 850; letter-spacing: -0.01em;
+  box-shadow: 0 24px 60px -16px rgba(239, 159, 46, 0.75);
+}
+.cta-btn b { font-weight: 900; }
+.cta-sub { top: 1200px; font-size: 40px; font-weight: 650; color: var(--muted); }
+.cta-sub span { color: var(--teal); }
+
+#fade { background: var(--bg); opacity: 0; }
+
+/* ── Zonas seguras (solo para revisar) ──────────────────── */
+#safe { pointer-events: none; display: none; z-index: 50; }
+#safe.on { display: block; }
+#safe div { position: absolute; background: rgba(255, 40, 60, 0.22); border: 2px dashed rgba(255, 80, 90, 0.8); }
+#safe span { position: absolute; font: 700 26px var(--font); color: #ffb3b8; padding: 8px 12px; }
+
+/* ── Controles ──────────────────────────────────────────── */
+#controls {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 64px; padding: 0 20px;
+  display: flex; align-items: center; gap: 14px; background: #0d1210;
+  border-top: 1px solid rgba(242, 237, 227, 0.08); font-size: 14px;
+}
+body.export #controls { display: none; }
+#controls button {
+  height: 38px; min-width: 38px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(242, 237, 227, 0.16); background: #18201d; color: var(--ink);
+  font: 600 14px var(--font); white-space: nowrap;
+}
+#controls button:hover { border-color: var(--amber); }
+#controls button.on { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+#scrub { flex: 1; min-width: 80px; accent-color: var(--amber); }
+#clock { font-variant-numeric: tabular-nums; min-width: 98px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="stage">
+    <div id="bg" class="layer"></div>
+
+    <!-- ESCENA 1-3 · el chat del grupo y la invitación -->
+    <div id="phone">
+      <div class="screen">
+        <div class="chat-head">
+          <span class="back">‹</span>
+          <div class="group-av"><div class="tile-mini" data-bone="6,6"></div></div>
+          <div><h3>Los del dominó</h3><p>Ana, Juan, Pedro, tú</p></div>
+        </div>
+        <div class="chat-body" id="chatBody">
+          <div class="msg in" data-t="-1"><b class="who" style="color:#7fd8c4">Juan</b>¿Y hoy qué? 👀<i class="time">21:12</i></div>
+          <div class="msg in" data-t="-1"><b class="who" style="color:#e9b7f5">Pedro</b>Yo tengo la noche libre<i class="time">21:13</i></div>
+          <div class="msg out link" data-t="0.15" id="linkMsg">
+            <div class="card">
+              <div class="card-img"><div class="bone-wrap" data-bone="6,6"></div><span class="wm">2<span style="color:var(--amber)">mino</span></span></div>
+              <div class="card-txt">
+                <b>Mesa privada · Parejas</b>
+                <span>Carlos te invitó a jugar dominó. Entra sin descargar nada.</span>
+                <i>2mino.online</i>
+              </div>
+            </div>
+            <div class="txt">¿Una mano esta noche? 👇<br><u>2mino.online/s/K7Q2</u></div>
+            <i class="time">21:14</i>
+            <div class="tap" id="tap1" style="left:50%;top:150px"><div class="tap-ring"></div></div>
+          </div>
+          <div class="msg in" data-t="2.65"><b class="who" style="color:#f5c27a">Ana</b>¡Voy! 🙋🏽‍♀️<i class="time">21:14</i></div>
+          <div class="msg in" data-t="3.3"><b class="who" style="color:#e9b7f5">Pedro</b>Dale, yo con Juan de pareja<i class="time">21:15</i></div>
+          <div class="msg in" data-t="3.95"><b class="who" style="color:#7fd8c4">Juan</b>Prepárense 😤<i class="time">21:15</i></div>
+        </div>
+        <div class="chat-input"><div class="field">Mensaje</div><div class="send"></div></div>
+
+        <div id="invite">
+          <div class="inv-brand"><span style="width:56px;height:28px;display:block" data-bone="6,6"></span>2<span>mino</span></div>
+          <div class="inv-bones"><div class="b1" data-bone="5,3"></div><div class="b2" data-bone="6,6"></div></div>
+          <div class="inv-title">Carlos te invitó<br>a su mesa</div>
+          <div class="inv-chips"><span>Parejas</span><span>A 200</span><span>Reglas dominicanas</span></div>
+          <div class="seats">
+            <div class="seat"><div class="av a"><div class="fill" data-seat="-1">C</div></div><p>Carlos</p></div>
+            <div class="seat"><div class="av a"><div class="fill" data-seat="8.2">A</div></div><p>Ana</p></div>
+            <div class="seat"><div class="av b"><div class="fill" data-seat="8.45">J</div></div><p>Juan</p></div>
+            <div class="seat"><div class="av b"><div class="fill" data-seat="8.65">P</div></div><p>Pedro</p></div>
+          </div>
+          <div class="inv-btn" id="invBtn">
+            <span id="btnA">Entrar como invitado</span>
+            <span id="btnB"><i class="spinner" id="spin"></i>Entrando…</span>
+            <span id="btnC">✓ Ya estás en la mesa</span>
+            <div class="tap" id="tap2" style="left:50%;top:50%"><div class="tap-ring"></div></div>
+          </div>
+          <div class="inv-note">Sin cuenta · Sin descargar nada</div>
+          <div class="inv-full" id="invFull">¡Mesa completa!</div>
+        </div>
+
+        <div id="stopwatch">⏱ <span id="swTime">00:00.0</span></div>
+      </div>
+    </div>
+
+    <!-- ESCENA 4-6 · la mesa, la mano, la capicúa y el pique -->
+    <div id="table" class="layer">
+      <div class="felt"></div>
+      <div id="score">
+        <span class="lbl ta">Nosotros</span><span class="ta" id="scA">140</span>
+        <span style="color:var(--muted)">–</span>
+        <span class="tb">125</span><span class="lbl tb">Ellos</span>
+        <span class="to">a 200</span>
+      </div>
+
+      <div class="player a" id="pl-ana"    style="left:500px;top:540px"><div class="ring"></div><div class="av">A</div><div class="name">Ana <small>· pareja</small></div></div>
+      <div class="player b" id="pl-juan"   style="left:95px;top:640px"><div class="ring"></div><div class="av">J</div><div class="name">Juan</div></div>
+      <div class="player b" id="pl-pedro"  style="left:905px;top:640px"><div class="ring"></div><div class="av">P</div><div class="name">Pedro</div></div>
+      <div class="player a" id="pl-carlos" style="left:280px;top:1455px"><div class="ring"></div><div class="av">C</div><div class="name">Carlos</div></div>
+
+      <div class="backs" id="bk-ana"   style="left:500px;top:650px"><i></i><i></i></div>
+      <div class="backs" id="bk-juan"  style="left:95px;top:750px"><i></i><i></i></div>
+      <div class="backs" id="bk-pedro" style="left:905px;top:750px"><i></i><i></i></div>
+      <div class="ghost" id="ghostL"></div>
+      <div class="ghost" id="ghostR"></div>
+      <div id="tiles"></div>
+      <div class="endglow" id="endL"></div>
+      <div class="endglow" id="endR"></div>
+      <svg id="arc" viewBox="0 0 1080 1920"><path id="arcPath"/></svg>
+      <div class="shock" id="shock"></div>
+      <div id="particles"></div>
+
+      <div class="pill" id="pass" style="left:905px;top:560px">Paso</div>
+      <div class="pill" id="turn" style="left:660px;top:1455px;color:var(--amber-hi)">Tu turno</div>
+
+      <div id="stamp">¡CAPICÚA!</div>
+      <div id="plus">+30</div>
+
+      <div class="bubble a" id="bAna"    style="left:572px;top:452px"><b>ANA</b>¡CAPICÚAAA! 🔥🔥</div>
+      <div class="bubble b" id="bJuan"   style="left:30px;top:478px"><b>JUAN</b>Eso fue suerte 🙄</div>
+      <div class="bubble a" id="bCarlos" style="left:360px;top:1405px"><b>CARLOS</b>Eso es pa' que respeten 😤</div>
+      <div class="pill" id="facepalm" style="left:905px;top:850px;font-size:56px;padding:6px 14px">🤦🏽‍♂️</div>
+    </div>
+    <div id="flash" class="layer"></div>
+
+    <!-- ESCENA 7 · cierre -->
+    <div id="cta" class="layer">
+      <div class="lockup">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="#ef9f2e"/>
+          <rect x="9" y="19" width="46" height="26" rx="5" fill="#f1e8d6" stroke="rgba(0,0,0,0.15)" stroke-width="1.5"/>
+          <line x1="32" y1="21" x2="32" y2="43" stroke="rgba(30,22,12,0.25)" stroke-width="2" stroke-linecap="round"/>
+          <g fill="#20180f"><circle cx="16" cy="25" r="2.3"/><circle cx="16" cy="32" r="2.3"/><circle cx="16" cy="39" r="2.3"/><circle cx="25" cy="25" r="2.3"/><circle cx="25" cy="32" r="2.3"/><circle cx="25" cy="39" r="2.3"/><circle cx="39" cy="25" r="2.3"/><circle cx="39" cy="32" r="2.3"/><circle cx="39" cy="39" r="2.3"/><circle cx="48" cy="25" r="2.3"/><circle cx="48" cy="32" r="2.3"/><circle cx="48" cy="39" r="2.3"/></g>
+        </svg>
+        <span class="wordmark">2<span>mino</span></span>
+      </div>
+      <div class="cta-h">Crea la mesa<br>y manda el <em>link</em></div>
+      <div class="cta-btn">Juega gratis en <b>2mino.online</b></div>
+      <div class="cta-sub">Sin descargar · Sin registrarte<br><span>Directo en el navegador</span></div>
+    </div>
+
+    <div id="caps"></div>
+    <div id="fade" class="layer"></div>
+
+    <div id="safe" class="layer">
+      <div style="left:0;right:0;top:0;height:150px"><span>Barra superior de TikTok</span></div>
+      <div style="left:0;right:0;bottom:0;height:380px"><span>Caption, usuario y música</span></div>
+      <div style="right:0;width:160px;top:150px;bottom:380px"><span>Botones</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <button id="play">▶︎</button>
+  <button id="restart" title="Desde el inicio">⟲</button>
+  <span id="clock">0.00 / 30.00</span>
+  <input id="scrub" type="range" min="0" max="30" step="0.01" value="0">
+  <button id="soundBtn">🔇 Activar sonido</button>
+  <button id="wavBtn" title="Descarga el audio exacto de los 30 s">⬇ Audio .wav</button>
+  <button id="safeBtn" title="Zonas seguras (Z)">Zonas seguras</button>
+</div>
+
+<script>
+const DURATION = 30;
+
+// ── utilidades ─────────────────────────────────────────────
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const ease = {
+  out: p => 1 - Math.pow(1 - p, 3),
+  in: p => p * p * p,
+  inOut: p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  back: p => { const c1 = 2.2, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); },
+};
+// Visibilidad en una ventana [a, b] con entrada y salida suaves.
+const win = (t, a, b, fi = 0.25, fo = 0.25) =>
+  Math.min(ease.out(prog(t, a, a + fi)), 1 - ease.inOut(prog(t, b - fo, b)));
+const rand = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const css = (el, o, tf) => { el.style.opacity = o; if (tf !== undefined) el.style.transform = tf; };
+
+// ── la ficha (mismo dibujo que la landing y el favicon) ────
+const PIPS = {
+  0: [], 1: [[.5, .5]], 2: [[.25, .25], [.75, .75]], 3: [[.25, .25], [.5, .5], [.75, .75]],
+  4: [[.25, .25], [.75, .25], [.25, .75], [.75, .75]],
+  5: [[.25, .25], [.75, .25], [.25, .75], [.75, .75], [.5, .5]],
+  6: [[.27, .22], [.27, .5], [.27, .78], [.73, .22], [.73, .5], [.73, .78]],
+};
+function boneSVG(a, b, h = 100) {
+  const half = (n, ox) => PIPS[n].map(([x, y]) => `<circle cx="${ox + 10 + x * 80}" cy="${h / 2 + (y - 0.5) * 80}" r="9"/>`).join('');
+  return `<svg class="bone" viewBox="0 0 200 ${h}"><rect class="bone-body" x="2" y="2" width="196" height="${h - 4}" rx="16"/>`
+    + `<line class="bone-div" x1="100" y1="16" x2="100" y2="${h - 16}"/><g class="pip">${half(a, 0)}${half(b, 100)}</g></svg>`;
+}
+$$('[data-bone]').forEach(el => { const [a, b] = el.dataset.bone.split(',').map(Number); el.innerHTML = boneSVG(a, b); });
+
+// ── subtítulos ─────────────────────────────────────────────
+const CAPS = [
+  [0, 2.6, 'Tu grupo ya es<br>una <em>mesa de dominó</em>'],
+  [2.6, 5.05, 'Mandas el link…'],
+  [5.05, 9.1, '<em>Sin descargar.</em><br>Sin registrarte.'],
+  [9.25, 11.6, '…y ya están<br>en la mesa'],
+  [11.6, 14.5, 'Mano apretá… 😬'],
+  [14.5, 17.0, 'Le queda <em>una</em>…'],
+  [17.0, 18.95, '…y entra por<br><em>los dos lados</em>'],
+  [23.1, 26.0, 'Con las reglas<br><em>de aquí</em>'],
+];
+const capsEl = $('#caps');
+const caps = CAPS.map(([a, b, html]) => {
+  const el = document.createElement('div');
+  el.className = 'cap'; el.innerHTML = html; capsEl.appendChild(el);
+  return { a, b, el };
+});
+
+// ── chat: alturas medidas una vez, posiciones calculadas por t ──
+const msgs = $$('#chatBody .msg').map(el => ({ el, t: Number(el.dataset.t), h: 0 }));
+function measure() { msgs.forEach(m => { m.h = m.el.offsetHeight; }); }
+
+// ── mesa ───────────────────────────────────────────────────
+// El tablero usa el MISMO layout de serpiente que la app (computeLayout de
+// src/components/game/SnakeBoard.tsx): filas de 5, vuelta en U con dos
+// verticales y dobles atravesados. Con 23 fichas siempre hay serpiente.
+//
+// La mano cuadra con 4 jugadores y 28 fichas: si a Carlos le queda una es
+// porque ya jugó 6, así que en la mesa hay 23 (Carlos 6, Juan 6, Ana 6,
+// Pedro 5: pasó una). Juan pone [6|4] y Ana [4|3] por la cola; Pedro pasa
+// con [2|4][6|6] (no lleva 5 ni 3); Carlos cierra con [3|5] y las dos
+// puntas quedan en 5: capicúa, 30 puntos (PUNTOS_CAPICUA en ms-salas).
+const SEQ = [5, 1, 1, 2, 2, 5, 5, 0, 0, 1, 3, 3, 0, 6, 1, 4, 4, 5, 6, 2, 3, 6, 4, 3, 5];
+const TABLERO = SEQ.slice(0, -1).map((v, i) => ({ izqVal: v, derVal: SEQ[i + 1] }));
+function snakeLayout(tablero) {
+  const HW = 100, HH = 54, VW = 54, VH = 100, N = 5;
+  const LEFT = VW, RIGHT = LEFT + N * HW;
+  const YPAD = (VH - HH) / 2, ROW_STEP = 2 * VH - HH;
+  const esDoble = f => f.izqVal === f.derVal;
+  const anchoDe = f => (esDoble(f) ? VW : HW);
+  const pieces = [];
+  let row = 0, cornersLeft = 0, turnX = 0, cursor = LEFT;
+  for (let i = 0; i < tablero.length; i++) {
+    const f = tablero[i], even = row % 2 === 0, w = anchoDe(f);
+    if (cornersLeft === 0) {
+      const cabe = even ? cursor + w <= RIGHT + 0.5 : cursor - w >= LEFT - 0.5;
+      const sig = tablero[i + 1];
+      const dobleJuntoAlGiro = cabe && esDoble(f) && sig !== undefined &&
+        (even ? cursor + w + anchoDe(sig) > RIGHT + 0.5 : cursor - w - anchoDe(sig) < LEFT - 0.5);
+      if (!cabe || dobleJuntoAlGiro) { cornersLeft = 2; turnX = even ? cursor : cursor - VW; }
+    }
+    if (cornersLeft > 0) {
+      pieces.push({ a: f.izqVal, b: f.derVal, v: true, x: turnX, y: YPAD + row * ROW_STEP + (cornersLeft === 2 ? 0 : VH), w: VW, h: VH });
+      if (--cornersLeft === 0) { row++; cursor = row % 2 === 0 ? turnX + VW : turnX; }
+      continue;
+    }
+    const rowTop = YPAD + row * ROW_STEP, x = even ? cursor : cursor - w;
+    if (esDoble(f)) pieces.push({ a: f.izqVal, b: f.derVal, v: true, x, y: rowTop - YPAD, w: VW, h: VH });
+    else pieces.push({ a: even ? f.izqVal : f.derVal, b: even ? f.derVal : f.izqVal, v: false, x, y: rowTop, w: HW, h: HH });
+    cursor += even ? w : -w;
+  }
+  return { pieces, HW, HH, VW, VH };
+}
+const LAY = snakeLayout(TABLERO);
+const BOARD = { x: 150, y: 770, k: 700 / 608 }; // 608 = ancho de la serpiente en unidades de la app
+const TW = LAY.HW * BOARD.k, TH = LAY.HH * BOARD.k;
+const toStage = (ux, uy) => ({ x: BOARD.x + ux * BOARD.k, y: BOARD.y + uy * BOARD.k });
+const rectPx = r => ({ left: BOARD.x + r.x * BOARD.k, top: BOARD.y + r.y * BOARD.k, w: r.w * BOARD.k, h: r.h * BOARD.k });
+
+const PLAYERS = {
+  ana: { x: 500, y: 540, el: $('#pl-ana'), t: 9.75 },
+  juan: { x: 95, y: 640, el: $('#pl-juan'), t: 10.0 },
+  pedro: { x: 905, y: 640, el: $('#pl-pedro'), t: 10.25 },
+  carlos: { x: 280, y: 1455, el: $('#pl-carlos'), t: 9.5 },
+};
+const HAND = { x: 470, y: 1455 };
+const tilesEl = $('#tiles');
+function mkTile(a, b) {
+  const el = document.createElement('div');
+  el.className = 'tile'; el.style.width = TW + 'px'; el.style.height = TH + 'px';
+  el.innerHTML = boneSVG(a, b, 108); tilesEl.appendChild(el); return el;
+}
+const CHAIN = LAY.pieces.map(p => ({ ...toStage(p.x + p.w / 2, p.y + p.h / 2), r: p.v ? 90 : 0, piece: p, el: mkTile(p.a, p.b) }));
+const final = CHAIN.pop(); // la 24.ª es la de Carlos
+CHAIN[21].play = { from: 'juan', t: 11.7 };
+CHAIN[22].play = { from: 'ana', t: 12.7 };
+const tileTf = (x, y, r = 0, s = 1) => `translate(${x - TW / 2}px, ${y - TH / 2}px) rotate(${r}deg) scale(${s})`;
+
+// Puntas libres: la mitad izquierda de la cabeza (5) y de la cola (3 antes, 5 después)
+const halfLeft = c => toStage(c.piece.x + c.piece.w / 4, c.piece.y + c.piece.h / 2);
+const END_HEAD = halfLeft(CHAIN[0]), END_TAIL = halfLeft(CHAIN[22]), END_FINAL = halfLeft(final);
+// Huecos: a la cabeza no le cabe una horizontal, así que (como en la app,
+// ghostIzqPos) el fantasma va vertical en el margen; el de la cola es el
+// sitio exacto donde cae la ficha.
+const placeBox = (el, r) => Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.w + 'px', height: r.h + 'px' });
+placeBox($('#ghostL'), rectPx({ x: 0, y: 0, w: LAY.VW, h: LAY.VH }));
+placeBox($('#ghostR'), rectPx(final.piece));
+Object.assign($('#shock').style, { left: final.x + 'px', top: final.y + 'px' });
+$('#arcPath').setAttribute('d',
+  `M${END_HEAD.x} ${END_HEAD.y} Q ${BOARD.x - 120} ${(END_HEAD.y + END_FINAL.y) / 2} ${END_FINAL.x} ${END_FINAL.y}`);
+
+// La ficha de Carlos: sube, amaga por la cabeza, amaga por la cola y entra
+const FINAL_KEYS = [
+  [17.0, HAND.x, HAND.y, -90, 1.3],
+  [17.6, 520, 1060, 0, 1.35],
+  [18.05, END_HEAD.x + 70, END_HEAD.y - 105, -10, 1.35], // amaga sobre la cabeza
+  [18.55, final.x + 170, final.y + 125, 6, 1.3],          // amaga junto a la cola
+];
+// Latidos: el sonido y el pulso de la ficha salen de la misma lista
+const HEARTS = [14.8, 15.35, 15.9, 16.45];
+const beat = dt => (dt >= 0 && dt < 0.12 ? Math.sin(Math.PI * dt / 0.12) : 0)
+  + (dt >= 0.17 && dt < 0.29 ? 0.6 * Math.sin(Math.PI * (dt - 0.17) / 0.12) : 0);
+
+const IMPACT = 19.1;
+const parts = Array.from({ length: 30 }, (_, i) => {
+  const el = document.createElement('div');
+  el.className = 'particle';
+  const size = 12 + rand(i) * 18;
+  const kind = i % 3;
+  el.style.width = el.style.height = size + 'px';
+  el.style.background = kind === 0 ? 'var(--amber-hi)' : kind === 1 ? 'var(--bone)' : 'var(--pip)';
+  if (kind === 2) el.style.boxShadow = '0 0 0 3px var(--bone)';
+  $('#particles').appendChild(el);
+  const ang = -Math.PI * (0.05 + rand(i + 50) * 0.9) - (rand(i + 9) < 0.25 ? Math.PI * 0.12 : 0);
+  return { el, size, vx: Math.cos(ang) * (420 + rand(i + 20) * 780), vy: Math.sin(ang) * (520 + rand(i + 30) * 900), life: 1.0 + rand(i + 40) * 0.6 };
+});
+const arcLen = $('#arcPath').getTotalLength();
+$('#arcPath').style.strokeDasharray = arcLen;
+
+// ── render ─────────────────────────────────────────────────
+function renderAt(t) {
+  t = clamp(t, 0, DURATION);
+
+  // Subtítulos
+  caps.forEach(c => {
+    const o = win(t, c.a, c.b, c.a === 0 ? 0.001 : 0.22, 0.2);
+    css(c.el, o, `translateY(${(1 - ease.out(prog(t, c.a, c.a + 0.3))) * 26}px)`);
+  });
+
+  // ── Teléfono (0 – 9.7)
+  const phone = $('#phone');
+  const pOut = ease.inOut(prog(t, 8.95, 9.65));
+  css(phone, 1 - pOut, `scale(${1 + pOut * 0.18})`);
+  phone.style.visibility = pOut >= 1 ? 'hidden' : 'visible';
+
+  let bottom = 20;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    const p = m.t < 0 ? 1 : ease.back(prog(t, m.t, m.t + 0.4));
+    const push = m.t < 0 ? 1 : ease.inOut(prog(t, m.t, m.t + 0.3));
+    const press = m.el.id === 'linkMsg' ? 1 - 0.035 * Math.sin(Math.PI * prog(t, 4.8, 5.1)) : 1;
+    m.el.style.bottom = bottom + 'px';
+    css(m.el, clamp(p * 1.6), `translateY(${(1 - push) * 40}px) scale(${(0.9 + 0.1 * clamp(p, 0, 1.2)) * press})`);
+    bottom += (m.h + 14) * push;
+  }
+
+  const tap = (el, at) => {
+    const p = prog(t, at, at + 0.55);
+    el.style.opacity = p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0;
+    el.style.transform = `scale(${0.7 + 0.3 * ease.out(p)})`;
+    el.firstChild.style.transform = `scale(${1 + 1.2 * ease.out(p)})`;
+    el.firstChild.style.opacity = 1 - p;
+  };
+  tap($('#tap1'), 4.7);
+
+  // Pantalla de invitación
+  const inv = ease.inOut(prog(t, 5.05, 5.5));
+  $('#invite').style.transform = `translateX(${(1 - inv) * 100}%)`;
+  tap($('#tap2'), 6.15);
+  const btnPress = 1 - 0.05 * Math.sin(Math.PI * prog(t, 6.3, 6.55));
+  $('#invBtn').style.transform = `scale(${btnPress})`;
+  const stA = t < 6.45, stC = t >= 8.2;
+  $('#btnA').style.opacity = stA ? 1 : 0;
+  $('#btnB').style.opacity = !stA && !stC ? 1 : 0;
+  $('#btnC').style.opacity = stC ? 1 : 0;
+  $('#invBtn').style.background = stC ? 'var(--teal)' : 'var(--amber)';
+  $('#spin').style.transform = `rotate(${t * 720}deg)`;
+  $$('[data-seat]').forEach(el => {
+    const at = Number(el.dataset.seat);
+    const p = at < 0 ? 1 : ease.back(prog(t, at, at + 0.35));
+    css(el, clamp(p * 2), `scale(${clamp(p, 0, 1.3)})`);
+  });
+  css($('#invFull'), ease.out(prog(t, 8.7, 8.95)), `translateY(${(1 - ease.out(prog(t, 8.7, 8.95))) * 12}px)`);
+
+  // Cronómetro: arranca con el toque al enlace y para al entrar
+  const SW0 = 4.85, SW1 = 8.2;
+  const sw = $('#stopwatch');
+  sw.style.opacity = win(t, 4.85, 9.6, 0.2, 0.3);
+  const el = clamp(t - SW0, 0, SW1 - SW0);
+  $('#swTime').textContent = `00:${String(Math.floor(el)).padStart(2, '0')}.${Math.floor((el % 1) * 10)}`;
+  sw.classList.toggle('done', t >= SW1);
+  sw.style.transform = `translateX(-50%) scale(${1 + 0.12 * Math.sin(Math.PI * prog(t, SW1, SW1 + 0.3))})`;
+
+  // ── Mesa (9 – 30)
+  const table = $('#table');
+  const tIn = ease.out(prog(t, 8.95, 9.7));
+  const zoom = 1 + 0.08 * ease.inOut(prog(t, 16.9, 17.6)) - 0.08 * ease.inOut(prog(t, 22.2, 23.2));
+  const shakeP = prog(t, IMPACT, IMPACT + 0.45);
+  const amp = shakeP > 0 && shakeP < 1 ? 16 * (1 - shakeP) : 0;
+  const sx = amp * Math.sin(t * 95), sy = amp * Math.cos(t * 81);
+  table.style.opacity = tIn;
+  table.style.transform = `translate(${sx}px, ${sy}px) scale(${(0.94 + 0.06 * tIn) * zoom})`;
+  const ctaBlur = ease.inOut(prog(t, 25.9, 26.6));
+  table.style.filter = ctaBlur > 0 ? `blur(${ctaBlur * 14}px) brightness(${1 - ctaBlur * 0.6})` : 'none';
+  table.style.visibility = tIn <= 0 ? 'hidden' : 'visible';
+
+  // Marcador
+  const scoreP = ease.inOut(prog(t, 20.95, 21.6));
+  $('#scA').textContent = Math.round(140 + 30 * scoreP);
+  const bump = Math.sin(Math.PI * prog(t, 20.9, 21.7));
+  css($('#score'), ease.out(prog(t, 9.45, 9.8)), `translate(-50%, 0) scale(${1 + 0.14 * bump})`);
+  $('#score').style.borderColor = bump > 0.05 ? 'var(--amber-hi)' : '';
+
+  // Jugadores y turnos
+  Object.values(PLAYERS).forEach(pl => {
+    const p = ease.back(prog(t, pl.t, pl.t + 0.4));
+    css(pl.el, clamp(p * 2), `scale(${clamp(p, 0, 1.3)})`);
+  });
+  [['ana', 12.7], ['juan', 11.7], ['pedro', null]].forEach(([k, played]) => {
+    const bk = $('#bk-' + k), pl = PLAYERS[k];
+    bk.style.opacity = ease.out(prog(t, pl.t + 0.2, pl.t + 0.5));
+    const kids = bk.children;
+    if (played !== null) kids[kids.length - 1].style.opacity = t >= played ? 0 : 1;
+  });
+  const TURNS = [['juan', 11.25, 12.2], ['ana', 12.3, 13.2], ['pedro', 13.35, 14.4], ['carlos', 14.5, 19.2]];
+  TURNS.forEach(([k, a, b]) => {
+    const ring = PLAYERS[k].el.querySelector('.ring');
+    const o = win(t, a, b, 0.2, 0.25);
+    ring.style.opacity = o * (0.75 + 0.25 * Math.sin(t * 9));
+    ring.style.transform = `scale(${1 + 0.05 * Math.sin(t * 9)})`;
+  });
+  const ps = ease.back(prog(t, 13.65, 14.0));
+  css($('#pass'), win(t, 13.65, 14.45, 0.15, 0.25), `translate(-50%, -50%) scale(${clamp(ps, 0, 1.3)})`);
+  css($('#turn'), win(t, 14.5, 16.95, 0.2, 0.25), `translate(-50%, -50%) scale(${clamp(ease.back(prog(t, 14.5, 14.85)), 0, 1.3)})`);
+
+  // Fichas del tablero (las dos últimas las tiran Juan y Ana)
+  CHAIN.forEach(c => {
+    if (!c.play) { css(c.el, 1, tileTf(c.x, c.y, c.r)); return; }
+    const from = PLAYERS[c.play.from], t0 = c.play.t;
+    const p = prog(t, t0, t0 + 0.5), e = ease.out(p);
+    const land = 1 + 0.08 * Math.sin(Math.PI * prog(t, t0 + 0.5, t0 + 0.68));
+    css(c.el, p > 0 ? 1 : 0, tileTf(lerp(from.x, c.x, e), lerp(from.y, c.y, e), lerp(-35, c.r, e), lerp(0.6, 1, e) * land));
+  });
+
+  // La ficha de Carlos
+  {
+    let x = HAND.x, y = HAND.y, r = -90;
+    let s = 1.3 * clamp(ease.back(prog(t, 10.6, 11.0)), 0, 1.3);
+    s *= 1 + 0.08 * HEARTS.reduce((m, h) => Math.max(m, beat(t - h)), 0);
+    for (let k = 0; k < FINAL_KEYS.length - 1; k++) {
+      const [ta, xa, ya, ra, sa] = FINAL_KEYS[k], [tb, xb, yb, rb, sb] = FINAL_KEYS[k + 1];
+      if (t >= ta) { const e = ease.inOut(prog(t, ta, tb)); x = lerp(xa, xb, e); y = lerp(ya, yb, e); r = lerp(ra, rb, e); s = lerp(sa, sb, e); }
+    }
+    const [tl, xl, yl, rl, sl] = FINAL_KEYS[FINAL_KEYS.length - 1];
+    if (t >= tl) { const e = ease.in(prog(t, tl, IMPACT)); x = lerp(xl, final.x, e); y = lerp(yl, final.y, e); r = lerp(rl, 0, e); s = lerp(sl, 1, e); }
+    const settle = 1 + 0.1 * Math.sin(Math.PI * prog(t, IMPACT, IMPACT + 0.2));
+    css(final.el, t < 10.6 ? 0 : 1, tileTf(x, y, r, s * settle));
+  }
+
+  // Huecos y puntas que brillan
+  const pulse = 0.65 + 0.35 * Math.sin(t * 10);
+  const ghostO = win(t, 17.25, IMPACT + 0.05, 0.3, 0.15) * pulse;
+  css($('#ghostL'), ghostO); css($('#ghostR'), ghostO);
+  const endL = $('#endL'), endR = $('#endR');
+  endL.style.left = END_HEAD.x + 'px'; endL.style.top = END_HEAD.y + 'px';
+  const pre = win(t, 17.25, IMPACT, 0.3, 0.05), post = win(t, IMPACT, 23.1, 0.05, 0.4);
+  const endRp = t < IMPACT ? END_TAIL : END_FINAL;
+  endR.style.left = endRp.x + 'px'; endR.style.top = endRp.y + 'px';
+  const endO = Math.max(pre * pulse, post * (0.8 + 0.2 * Math.sin(t * 8)));
+  css(endL, endO); css(endR, endO);
+  $('#arcPath').style.strokeDashoffset = arcLen * (1 - ease.out(prog(t, IMPACT + 0.1, IMPACT + 0.7)));
+  $('#arc').style.opacity = win(t, IMPACT + 0.1, 23.1, 0.05, 0.4);
+
+  // Impacto: destello, onda, partículas
+  const fl = prog(t, IMPACT, IMPACT + 0.55);
+  $('#flash').style.opacity = fl > 0 && fl < 1 ? Math.pow(1 - fl, 2) * 0.85 : 0;
+  const sk = prog(t, IMPACT, IMPACT + 0.6);
+  css($('#shock'), sk > 0 && sk < 1 ? 1 - sk : 0, `scale(${1 + 5 * ease.out(sk)})`);
+  parts.forEach(pt => {
+    const dt = t - IMPACT;
+    if (dt <= 0 || dt > pt.life) { pt.el.style.opacity = 0; return; }
+    const px = final.x + pt.vx * dt, py = final.y + pt.vy * dt + 0.5 * 1900 * dt * dt;
+    css(pt.el, 1 - Math.pow(dt / pt.life, 2), `translate(${px - pt.size / 2}px, ${py - pt.size / 2}px)`);
+  });
+
+  // ¡CAPICÚA!
+  const st = prog(t, IMPACT + 0.15, IMPACT + 0.55);
+  const stOut = ease.inOut(prog(t, 22.75, 23.15));
+  css($('#stamp'), clamp(st * 3) * (1 - stOut),
+    `translate(-50%, -50%) rotate(-6deg) scale(${lerp(2.4, 1, ease.back(st)) * (1 - 0.15 * stOut) * (1 + 0.025 * Math.sin(t * 6) * post)})`);
+
+  // +30 vuela al marcador
+  const pl = prog(t, 20.2, 21.0);
+  const plE = ease.inOut(pl);
+  css($('#plus'), pl > 0 ? (pl < 0.85 ? clamp(pl * 6) : (1 - pl) / 0.15) : 0,
+    `translate(${lerp(600, 470, plE) - 80}px, ${lerp(1120, 412, plE) - 60}px) scale(${lerp(1.3, 0.6, plE)})`);
+
+  // El pique
+  const bub = (el, a, b) => {
+    const p = ease.back(prog(t, a, a + 0.35));
+    css(el, win(t, a, b, 0.15, 0.3), `translateY(${(1 - clamp(p, 0, 1)) * 24}px) scale(${0.85 + 0.15 * clamp(p, 0, 1.2)})`);
+  };
+  bub($('#bAna'), 23.05, 25.95);
+  bub($('#bJuan'), 23.75, 25.95);
+  bub($('#bCarlos'), 24.45, 25.95);
+  css($('#facepalm'), win(t, 25.0, 25.95, 0.15, 0.3), `translate(-50%, -50%) scale(${clamp(ease.back(prog(t, 25.0, 25.35)), 0, 1.3)})`);
+
+  // ── Cierre (26 – 30)
+  const ctaItems = [['.lockup', 26.15], ['.cta-h', 26.45], ['.cta-btn', 26.8], ['.cta-sub', 27.1]];
+  ctaItems.forEach(([sel, at]) => {
+    const p = ease.out(prog(t, at, at + 0.45));
+    let tf = `translateY(${(1 - p) * 50}px)`;
+    if (sel === '.cta-btn') tf += ` scale(${(0.9 + 0.1 * ease.back(prog(t, at, at + 0.45))) * (1 + 0.035 * Math.sin(Math.PI * 2 * prog(t, 28.0, 28.7)))})`;
+    css($(sel), p, tf);
+  });
+  $('#fade').style.opacity = ease.inOut(prog(t, 29.65, 30));
+}
+window.renderAt = renderAt;
+window.DURATION = DURATION;
+
+// ── sonido ─────────────────────────────────────────────────
+// Efectos sintetizados con Web Audio: no hay archivos ni música con derechos.
+// La misma lista de cues sirve para tocar en vivo y para renderizar el .wav
+// exacto que se mezcla con el MP4. La música de fondo se pone en TikTok.
+const noiseCache = new WeakMap();
+function noiseFor(ctx) {
+  if (!noiseCache.has(ctx)) {
+    const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = rand(i * 0.37) * 2 - 1;
+    noiseCache.set(ctx, b);
+  }
+  return noiseCache.get(ctx);
+}
+function env(ctx, dest, when, peak, a, d) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(peak, when + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + a + d);
+  g.connect(dest); return g;
+}
+function osc(ctx, dest, when, dur, type, f0, f1 = f0) {
+  const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, when);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, when + dur);
+  o.connect(dest); o.start(when); o.stop(when + dur + 0.1); return o;
+}
+function nz(ctx, dest, when, dur, type, f0, f1 = f0, q = 1) {
+  const src = ctx.createBufferSource(); src.buffer = noiseFor(ctx);
+  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, when);
+  if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, when + dur);
+  src.connect(f); f.connect(dest); src.start(when); src.stop(when + dur + 0.1);
+}
+const SFX = {
+  pop(ctx, out, w, p = 1, g = 0.3) { osc(ctx, env(ctx, out, w, g, 0.005, 0.14), w, 0.08, 'sine', 500 * p, 900 * p); },
+  click(ctx, out, w) { nz(ctx, env(ctx, out, w, 0.35, 0.002, 0.03), w, 0.04, 'highpass', 2500); },
+  tick(ctx, out, w, hi) { osc(ctx, env(ctx, out, w, 0.08, 0.001, 0.03), w, 0.03, 'sine', hi ? 2600 : 2100); },
+  whoosh(ctx, out, w, dur = 0.5, dir = 'up', g = 0.22) {
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, w);
+    e.gain.linearRampToValueAtTime(g, w + dur * 0.6);
+    e.gain.exponentialRampToValueAtTime(0.0001, w + dur);
+    e.connect(out);
+    nz(ctx, e, w, dur, 'bandpass', dir === 'up' ? 500 : 3200, dir === 'up' ? 4000 : 400, 0.9);
+  },
+  send(ctx, out, w) { SFX.whoosh(ctx, out, w, 0.18, 'up', 0.15); SFX.pop(ctx, out, w + 0.12, 1.15); },
+  chime(ctx, out, w, notes, g = 0.16) {
+    notes.forEach((n, i) => {
+      const t = w + i * 0.08;
+      osc(ctx, env(ctx, out, t, g, 0.005, 0.9), t, 0.9, 'sine', n);
+      osc(ctx, env(ctx, out, t, g * 0.35, 0.005, 0.5), t, 0.5, 'sine', n * 2);
+    });
+  },
+  // Ficha contra la mesa: chasquido de hueso + golpe sordo de madera
+  clack(ctx, out, w, k = 1) {
+    nz(ctx, env(ctx, out, w, 0.6 * k, 0.001, 0.05), w, 0.06, 'bandpass', 2600, 2600, 1.4);
+    osc(ctx, env(ctx, out, w, 0.3 * k, 0.001, 0.06), w, 0.06, 'triangle', 1100, 700);
+    osc(ctx, env(ctx, out, w, 0.45 * k, 0.002, 0.1), w, 0.1, 'sine', 160, 70);
+  },
+  // "Paso": los dos toques en la mesa
+  knock(ctx, out, w) {
+    [0, 0.15].forEach(d => {
+      osc(ctx, env(ctx, out, w + d, 0.7, 0.002, 0.12), w + d, 0.12, 'sine', 190, 100);
+      nz(ctx, env(ctx, out, w + d, 0.3, 0.001, 0.04), w + d, 0.05, 'lowpass', 900);
+    });
+  },
+  heart(ctx, out, w, k = 1) {
+    [[0, 1], [0.17, 0.7]].forEach(([d, m]) =>
+      osc(ctx, env(ctx, out, w + d, 0.6 * k * m, 0.004, 0.16), w + d, 0.16, 'sine', 75, 45));
+  },
+  riser(ctx, out, w, dur = 2) {
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, w);
+    e.gain.linearRampToValueAtTime(0.2, w + dur - 0.02);
+    e.gain.linearRampToValueAtTime(0.0001, w + dur + 0.03);
+    e.connect(out);
+    nz(ctx, e, w, dur, 'bandpass', 300, 5000, 1.2);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+    const g2 = ctx.createGain(); g2.gain.value = 0.25; lp.connect(g2); g2.connect(e);
+    osc(ctx, lp, w, dur, 'sawtooth', 110, 880);
+  },
+  impact(ctx, out, w) {
+    osc(ctx, env(ctx, out, w, 0.75, 0.003, 1.1), w, 1.0, 'sine', 120, 38);
+    SFX.clack(ctx, out, w, 1.5);
+    nz(ctx, env(ctx, out, w, 0.28, 0.002, 0.9), w, 0.9, 'highpass', 2500, 6000);
+  },
+  stinger(ctx, out, w) {
+    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+      const t = w + i * 0.035;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      lp.connect(env(ctx, out, t, 0.07, 0.01, 1.0));
+      osc(ctx, lp, t, 1.0, 'sawtooth', n);
+    });
+    osc(ctx, env(ctx, out, w, 0.15, 0.01, 1.0), w, 1.0, 'sine', 261.63);
+  },
+  score(ctx, out, w) {
+    for (let i = 0; i * 0.065 < 0.65; i++) {
+      const t = w + i * 0.065;
+      osc(ctx, env(ctx, out, t, 0.1, 0.002, 0.04), t, 0.04, 'sine', 900 + i * 90);
+    }
+    SFX.chime(ctx, out, w + 0.67, [1318.5], 0.14);
+  },
+  // El "wah wah wah" del que perdió
+  womp(ctx, out, w) {
+    [[0, 293.66, 0.24], [0.27, 277.18, 0.24], [0.54, 261.63, 0.45]].forEach(([d, f, dur], i) => {
+      const t = w + d;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+      lp.connect(env(ctx, out, t, 0.13, 0.02, dur));
+      const o = osc(ctx, lp, t, dur, 'sawtooth', f);
+      if (i === 2) {
+        const lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = 6; lg.gain.value = 7; lfo.connect(lg); lg.connect(o.frequency);
+        lfo.start(t); lfo.stop(t + dur + 0.1);
+      }
+    });
+  },
+};
+const CUES = [
+  [0.15, 'send'],
+  [2.65, 'pop', 1.05], [3.3, 'pop', 0.92], [3.95, 'pop', 1.2],
+  [4.92, 'click'], [5.05, 'whoosh', 0.45, 'up'],
+  [6.4, 'click'],
+  [8.2, 'chime', [659.25, 987.77]], [8.45, 'pop', 1.3, 0.18], [8.65, 'pop', 1.45, 0.18],
+  [8.95, 'whoosh', 0.75, 'up', 0.26],
+  [9.5, 'pop', 0.85], [9.75, 'pop', 0.95], [10.0, 'pop', 1.07], [10.25, 'pop', 1.2],
+  [10.6, 'clack', 0.45],
+  [12.17, 'clack'], [13.17, 'clack'],
+  [13.65, 'knock'],
+  [14.5, 'chime', [880], 0.1],
+  ...HEARTS.map((h, i) => [h, 'heart', 0.55 + 0.15 * i]),
+  [17.0, 'riser', 2.1], [17.0, 'whoosh', 0.6, 'up', 0.18],
+  [17.6, 'whoosh', 0.45, 'down', 0.16], [18.05, 'whoosh', 0.5, 'down', 0.16],
+  [18.55, 'whoosh', 0.55, 'up', 0.24],
+  [IMPACT, 'impact'], [IMPACT + 0.18, 'stinger'],
+  [20.2, 'whoosh', 0.7, 'up', 0.15],
+  [20.95, 'score'],
+  [23.05, 'pop', 1.1], [23.75, 'pop', 0.95], [24.45, 'pop', 1.2],
+  [25.0, 'womp'],
+  [25.95, 'whoosh', 0.7, 'down', 0.2],
+  [26.15, 'pop', 0.9], [26.45, 'pop', 1.0], [26.8, 'chime', [783.99, 1174.66, 1567.98], 0.14],
+];
+// Tic del cronómetro cada medio segundo mientras corre
+for (let t = 4.85 + 0.5, i = 0; t < 8.2; t += 0.5, i++) CUES.push([t, 'tick', i % 2 === 0]);
+CUES.sort((a, b) => a[0] - b[0]);
+
+const playCue = (ctx, out, when, [, name, ...args]) => SFX[name](ctx, out, when, ...args);
+function buildOut(ctx) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.001;
+  const master = ctx.createGain(); master.gain.value = 0.6;
+  comp.connect(master); master.connect(ctx.destination);
+  return comp;
+}
+
+// .wav exacto de los 30 s, para mezclar con el MP4
+async function renderAudio() {
+  const sr = 48000, ctx = new OfflineAudioContext(2, sr * DURATION, sr);
+  const out = buildOut(ctx);
+  CUES.forEach(c => playCue(ctx, out, c[0], c));
+  return encodeWav(await ctx.startRendering());
+}
+function encodeWav(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, v = new DataView(new ArrayBuffer(44 + len * ch * 2));
+  const str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + len * ch * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true);
+  v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, len * ch * 2, true);
+  const chans = [...Array(ch)].map((_, i) => buf.getChannelData(i));
+  let o = 44;
+  for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(chans[c][i], -1, 1) * 0x7fff, true);
+  return new Blob([v], { type: 'audio/wav' });
+}
+window.renderAudio = renderAudio;
+
+// ── reproducción ───────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+const EXPORT = params.has('export');
+if (EXPORT) document.body.classList.add('export');
+let cur = Number(params.get('t')) || 0, playing = false, last = 0;
+const scrub = $('#scrub'), clock = $('#clock'), playBtn = $('#play'), soundBtn = $('#soundBtn');
+
+// El navegador solo deja sonar audio después de un clic: hasta entonces el
+// video corre en silencio y el botón invita a activarlo.
+let actx = null, session = null, anchor = null, schedUntil = 0, soundOn = true;
+function ensureAudio() {
+  if (!actx) { actx = new AudioContext(); actx._out = buildOut(actx); }
+  if (actx.state === 'suspended') actx.resume();
+  updateSoundBtn();
+}
+function startSession() {
+  stopSession();
+  if (!actx || !soundOn || !playing) return;
+  session = actx.createGain(); session.connect(actx._out);
+  anchor = { ctx: actx.currentTime + 0.05, t: cur };
+  schedUntil = cur;
+}
+function stopSession() {
+  if (!session) return;
+  const g = session; session = null;
+  g.gain.setTargetAtTime(0, actx.currentTime, 0.015);
+  setTimeout(() => g.disconnect(), 300);
+}
+function schedule(t) {
+  if (!session) return;
+  const ahead = t + 0.25;
+  CUES.forEach(c => {
+    if (c[0] >= schedUntil && c[0] < ahead)
+      playCue(actx, session, Math.max(actx.currentTime, anchor.ctx + (c[0] - anchor.t)), c);
+  });
+  schedUntil = ahead;
+}
+function updateSoundBtn() {
+  soundBtn.textContent = !actx ? '🔇 Activar sonido' : soundOn ? '🔊 Sonido' : '🔇 Silencio';
+  soundBtn.classList.toggle('on', !!actx && soundOn);
+}
+
+function fit() {
+  if (EXPORT) return;
+  const vp = $('#viewport');
+  const s = Math.min(vp.clientWidth / 1080, vp.clientHeight / 1920) * 0.98;
+  $('#stage').style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+function show(t) {
+  cur = t; renderAt(t);
+  scrub.value = t; clock.textContent = `${t.toFixed(2)} / ${DURATION.toFixed(2)}`;
+}
+function loop(now) {
+  if (!playing) return;
+  // Con sonido, el reloj del audio manda: así imagen y efectos no se desfasan.
+  let t = session ? anchor.t + Math.max(0, actx.currentTime - anchor.ctx) : cur + (now - last) / 1000;
+  last = now;
+  if (t >= DURATION) { show(0); startSession(); requestAnimationFrame(loop); return; } // en TikTok el video se repite
+  show(t); schedule(t);
+  requestAnimationFrame(loop);
+}
+function setPlaying(p) {
+  playing = p; playBtn.textContent = p ? '❚❚' : '▶︎';
+  if (p) { last = performance.now(); startSession(); requestAnimationFrame(loop); }
+  else stopSession();
+}
+playBtn.onclick = () => { ensureAudio(); setPlaying(!playing); };
+$('#restart').onclick = () => { ensureAudio(); setPlaying(false); show(0); setPlaying(true); };
+scrub.oninput = () => { setPlaying(false); show(Number(scrub.value)); };
+soundBtn.onclick = () => {
+  if (!actx) { ensureAudio(); soundOn = true; } else { soundOn = !soundOn; updateSoundBtn(); }
+  if (soundOn && playing) startSession(); else stopSession();
+};
+$('#wavBtn').onclick = async () => {
+  const btn = $('#wavBtn'); btn.disabled = true; btn.textContent = 'Generando…';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await renderAudio());
+  a.download = '2mino-tiktok-mandalo-al-grupo.wav'; a.click();
+  btn.disabled = false; btn.textContent = '⬇ Audio .wav';
+};
+const toggleSafe = () => { $('#safe').classList.toggle('on'); $('#safeBtn').classList.toggle('on'); };
+$('#safeBtn').onclick = toggleSafe;
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); ensureAudio(); setPlaying(!playing); }
+  if (e.code === 'ArrowRight') { setPlaying(false); show(Math.min(DURATION, cur + 0.5)); }
+  if (e.code === 'ArrowLeft') { setPlaying(false); show(Math.max(0, cur - 0.5)); }
+  if (e.code === 'KeyZ') toggleSafe();
+});
+addEventListener('resize', fit);
+
+document.fonts.ready.then(() => {
+  measure(); fit(); show(cur); updateSoundBtn();
+  window.__ready = true;
+  if (!EXPORT && !params.has('t')) setPlaying(true);
+});
+</script>
+</body>
+</html>

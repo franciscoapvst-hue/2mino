@@ -95,7 +95,7 @@
   border-radius: 50%;
   background: var(--g-border, rgba(255,255,255,.12));
 }
-.tut-dot.is-done   { background: var(--teal, #34d3b4); }
+.tut-dot.is-done   { background: var(--teal, #87968c); }
 .tut-dot.is-active { background: var(--amber, #ef9f2e); width: 18px; border-radius: 4px; }
 
 .tut-coach h2 {
@@ -137,8 +137,8 @@
   cursor: pointer;
 }
 .tut-coach-next:hover { background: var(--amber-hi, #f7ad3f); }
-.tut-coach-finish { background: var(--teal, #34d3b4); color: #06231d; }
-.tut-coach-finish:hover { opacity: 0.9; background: var(--teal, #34d3b4); }
+.tut-coach-finish { background: #485c51; color: #f2ede3; }
+.tut-coach-finish:hover { background: #566b60; }
 .tut-coach-ghost {
   background: transparent;
   border: 1px solid var(--g-border);

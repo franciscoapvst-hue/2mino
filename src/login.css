@@ -12,7 +12,7 @@
   --pl-input-bg:  #121815;
   --pl-input-bd:  rgba(242, 237, 227, 0.15);
   --pl-border:    rgba(242, 237, 227, 0.10);
-  --pl-link:      #34d3b4;
+  --pl-link:      #87968c;
   --pl-err:       #ff8080;
 
   /* Acentos compartidos */
@@ -36,7 +36,7 @@
   --pl-input-bg:  #ffffff;
   --pl-input-bd:  rgba(20, 30, 26, 0.18);
   --pl-border:    rgba(20, 30, 26, 0.10);
-  --pl-link:      #0f8f78;
+  --pl-link:      #5f7265;
   --pl-err:       #cf3838;
 }
 
@@ -364,7 +364,7 @@
 
 /* ── Invitado (verde, destacado) ─────────────────── */
 .lg-guest {
-  --guest-green: #3d7a5c;
+  --guest-green: #485c51;
   width: 100%;
   padding: 15px;
   margin-top: 6px;
@@ -379,12 +379,12 @@
   font-size: 1rem;
   cursor: pointer;
   transition: transform .16s ease, box-shadow .2s ease, background .16s ease;
-  box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--guest-green) 70%, transparent);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.45);
 }
 .lg-guest:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--guest-green) 88%, white);
+  background: #566b60;
   transform: translateY(-1px);
-  box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--guest-green) 80%, transparent);
+  box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.5);
 }
 .lg-guest:active:not(:disabled) { transform: translateY(0); }
 .lg-guest:focus-visible { outline: 2px solid var(--pl-ink); outline-offset: 2px; }

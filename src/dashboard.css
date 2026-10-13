@@ -15,7 +15,7 @@
   --amber:       #ef9f2e;
   --amber-hi:    #f7ad3f;
   --amber-ink:   #201400;
-  --teal:        #34d3b4;
+  --teal:        #87968c;
 
   min-height: 100vh;
   background:
@@ -32,7 +32,7 @@
   --d-muted:     #566159;
   --d-border:    rgba(20, 30, 26, 0.10);
   --d-border-hi: rgba(20, 30, 26, 0.16);
-  --teal:        #0f8f78;
+  --teal:        #5f7265;
 }
 
 /* ── Nav ─────────────────────────────────────────── */
@@ -620,12 +620,10 @@
   --d-muted:     #b6beb4;
   --d-border:    rgba(242, 237, 227, 0.10);
   --amber:       #ef9f2e;
-  --teal:        #34d3b4;
+  --teal:        #87968c;
 
   min-height: 100vh;
-  background:
-    radial-gradient(120% 70% at 12% -8%, rgba(239, 159, 46, 0.10) 0%, transparent 46%),
-    var(--d-bg);
+  background: var(--d-bg);
   color: var(--d-ink);
 }
 :root.light .pdemo {
@@ -634,7 +632,7 @@
   --d-ink:     #16211d;
   --d-muted:   #566159;
   --d-border:  rgba(20, 30, 26, 0.10);
-  --teal:      #0f8f78;
+  --teal:      #5f7265;
 }
 
 .pdemo-inner { max-width: 1000px; margin: 0 auto; padding: 40px 24px 64px; }
@@ -715,20 +713,18 @@
   display: flex;
   align-items: flex-start;
   gap: 13px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  border: 1px solid var(--d-border);
-  background: var(--d-surface);
+  padding: 14px 4px;
+  border-top: 1px solid var(--d-border);
 }
-.pdemo-rule-icon {
+.pdemo-rule-index {
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  font-size: 1.05rem;
-  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  width: 26px;
+  padding-top: 1px;
+  color: var(--amber);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 .pdemo-rule p {
   font-size: 0.9rem;
@@ -741,6 +737,17 @@
   font-weight: 700;
   color: var(--amber);
 }
+
+/* En esta guía las fichas muestran sus estados sin el halo intenso del juego. */
+.pdemo .dp.dp-playable,
+.pdemo .dp.dp-selected { filter: none; }
+.pdemo .dp.dp-playable svg > rect:first-of-type {
+  stroke: #806942;
+}
+.pdemo .dp.dp-playable svg > line { stroke: #806942; }
+.pdemo .dp.dp-selected { transform: translateY(-2px); }
+.pdemo .dp.dp-selected svg > rect:first-of-type,
+.pdemo .dp.dp-selected svg > line { stroke: #b78136; }
 
 /* ── Artículo de reglas (ReglasArticulo.tsx) ──────────────────────────
    Texto largo de lectura corrida, a diferencia del resto de la pantalla

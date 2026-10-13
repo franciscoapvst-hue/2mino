@@ -14,7 +14,7 @@
   --g-border:    rgba(242, 237, 227, 0.10);
   --amber:       #ef9f2e;
   --amber-hi:    #f7ad3f;
-  --teal:        #34d3b4;
+  --teal:        #87968c;
 
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(239, 159, 46, 0.08) 0%, transparent 50%),
@@ -27,7 +27,7 @@
   --g-ink:     #16211d;
   --g-muted:   #566159;
   --g-border:  rgba(20, 30, 26, 0.10);
-  --teal:      #0f8f78;
+  --teal:      #5f7265;
 }
 
 /* ── Skins de tablero (docs/PLAN_COSMETICOS.md, Etapa 4) ──────────
@@ -259,6 +259,55 @@
   border: 1px solid var(--g-border) !important;
   border-radius: 20px !important;
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.5) !important;
+}
+.game-result-card-final {
+  width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 32px 36px !important;
+}
+.game-result-card-final .post-game-actions { width: 100%; }
+.game-result-card-final .post-game-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+.game-result-action-btn {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 8px 12px !important;
+  border-radius: 10px;
+  font-size: 0.84rem !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.game-result-card-final .post-game-btn-ghost {
+  background: #202823;
+  border-color: #354039;
+  color: #c1bdb1;
+}
+.game-result-card-final .post-game-btn-ghost:hover:not(:disabled) {
+  border-color: #806942;
+  color: #e0c38d;
+}
+.game-result-card-final .post-game-btn-ghost:disabled {
+  opacity: 0.8;
+}
+.game-result-card-final .post-game-btn-teal {
+  background: #315e54;
+  border-color: #426f64;
+  color: #e0ebe6;
+}
+.game-result-card-final .post-game-btn-teal:hover { background: #3a6b60; }
+.game-result-card-final .post-game-btn-amber,
+.game-result-card-final .game-result-action-btn.btn-primary {
+  background: #70572f !important;
+  border: 1px solid #896c40 !important;
+  color: #f2e6cc !important;
+}
+.game-result-card-final .post-game-btn-amber:hover,
+.game-result-card-final .game-result-action-btn.btn-primary:hover {
+  background: #7b6239 !important;
 }
 .game-result-card h2 {
   font-family: 'Segoe UI', Inter, sans-serif;

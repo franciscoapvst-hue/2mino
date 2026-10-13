@@ -128,12 +128,13 @@ export default function DominoPiece({
   // (.dp-disabled). Únicamente faceDown ignora la skin (muestra el dorso).
   const def = SKIN_FICHA[skin] ?? SKIN_FICHA.clasica;
 
-  // Borde: el de la skin en normal, verde en jugable, violeta en
+  // Borde: el de la skin en normal, salvia en jugable, bronce en
   // seleccionado, ámbar punteado en preview (ghost, zonas de drop). El
   // estado disabled usa el borde de la skin (atenuado por el opacity del CSS).
-  const stroke  = ghost    ? 'var(--amber, #ef9f2e)'
-                : selected ? '#7c3aed'
-                : playable ? '#16a34a'
+  const stroke  = faceDown ? '#c58b2a'
+                : ghost    ? 'var(--amber, #ef9f2e)'
+                : selected ? '#9a805a'
+                : playable ? '#718579'
                 :            def.stroke;
   const strokeW = ghost ? 2 : selected ? 2.5 : 1.5;
 
@@ -142,7 +143,7 @@ export default function DominoPiece({
   // mezclando alpha acá: si no, el color semitransparente sobre el fondo
   // oscuro de la mesa se ve sucio en vez de "la ficha real, más tenue".
   // disabled también se atenúa por opacity (.dp-disabled), sin tocar el color.
-  const fillFace = faceDown ? '#1e1b4b'      // dorso oscuro (único caso que ignora la skin)
+  const fillFace = faceDown ? '#11140f'      // dorso negro con patrón ámbar (ignora la skin)
                  :            def.fillFace;
 
   const [dX1, dY1, dX2, dY2] = isV
@@ -193,7 +194,7 @@ export default function DominoPiece({
         <>
           <defs>
             <pattern id={uid} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="8" stroke="#3730a3" strokeWidth="3" />
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#d69a32" strokeWidth="2" />
             </pattern>
           </defs>
           <rect

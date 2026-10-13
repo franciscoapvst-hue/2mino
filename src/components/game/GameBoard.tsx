@@ -967,9 +967,9 @@ function FinPartidaOverlay({ partida, onExit, onRevancha, onInvitarCompanero, on
   const abandono = partida.abandonadoPorSeat !== null;
   const abandonoDeOtro = abandono && partida.abandonadoPorSeat !== partida.miSeat;
 
-  const titulo = abandonoDeOtro && gane ? '🏆 ¡Ganaste! el rival abandonó'
-               : gane ? '🏆 ¡Partida ganada!'
-               : '😓 Partida perdida';
+  const titulo = abandonoDeOtro && gane ? '¡Ganaste! El rival abandonó'
+               : gane ? '¡Partida ganada!'
+               : 'Partida perdida';
   const detalle = abandonoDeOtro && gane ? 'Un rival dejó la partida.'
                 : abandono && !gane ? 'Tu equipo abandonó la partida.'
                 : gane ? '¡Alcanzaron el objetivo!'
@@ -984,7 +984,7 @@ function FinPartidaOverlay({ partida, onExit, onRevancha, onInvitarCompanero, on
 
   return (
     <div className="game-result-overlay">
-      <div className="game-result-card">
+      <div className="game-result-card game-result-card-final">
         <h2>{titulo}</h2>
         <MarcadorResumen partida={partida} />
         <p className="result-detail">{detalle}</p>
@@ -999,7 +999,7 @@ function FinPartidaOverlay({ partida, onExit, onRevancha, onInvitarCompanero, on
           />
         )}
 
-        <button className="btn-primary" onClick={onExit}>Volver a la sala</button>
+        <button className="btn-primary game-result-action-btn" onClick={onExit}>Volver a la sala</button>
       </div>
     </div>
   );
@@ -1029,7 +1029,7 @@ function PostGameActions({ rivales, companero, onRevancha, onInvitarCompanero, o
           {rivales.map(r => (
             <button
               key={r.usuario_id}
-              className="post-game-btn post-game-btn-ghost"
+              className="post-game-btn post-game-btn-ghost game-result-action-btn"
               disabled={agregados.has(r.usuario_id)}
               onClick={() => handleAgregar(r.usuario_id, r.username)}
             >
@@ -1041,12 +1041,12 @@ function PostGameActions({ rivales, companero, onRevancha, onInvitarCompanero, o
 
       <div className="post-game-row">
         {onRevancha && (
-          <button className="post-game-btn post-game-btn-teal" onClick={onRevancha}>
+          <button className="post-game-btn post-game-btn-teal game-result-action-btn" onClick={onRevancha}>
             Jugar de nuevo
           </button>
         )}
         {companero && onInvitarCompanero && (
-          <button className="post-game-btn post-game-btn-amber" onClick={() => onInvitarCompanero(companero.usuario_id)}>
+          <button className="post-game-btn post-game-btn-amber game-result-action-btn" onClick={() => onInvitarCompanero(companero.usuario_id)}>
             Invitar a @{companero.username} de nuevo
           </button>
         )}

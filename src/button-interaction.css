@@ -1,0 +1,13 @@
+/* Keep hover feedback quiet and consistent across every route. */
+#root :is(button, [role='button']):hover:not(:disabled):not([aria-disabled='true']) {
+  opacity: 0.68 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+:root.light #root :is(button, [role='button']):hover:not(:disabled):not([aria-disabled='true']) {
+  opacity: 1 !important;
+  filter: brightness(0.82) !important;
+}

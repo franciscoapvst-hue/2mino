@@ -26,8 +26,8 @@ export default function PieceDemo({ onBack, skin = 'clasica' }: { onBack: () => 
         <button className="pdemo-back" onClick={onBack}><BackIcon /> Volver</button>
 
         <header className="pdemo-head">
-          <h1>Fichas &amp; reglas</h1>
-          <p>El set dominicano completo y cómo se ven las fichas en la mesa.</p>
+          <h1>Fichas y reglas</h1>
+          <p>Las 28 fichas y las reglas que se juegan en la mesa.</p>
         </header>
 
         {/* Set completo */}
@@ -43,7 +43,6 @@ export default function PieceDemo({ onBack, skin = 'clasica' }: { onBack: () => 
                   orient="h"
                   skin={skin}
                   selected={selected === key}
-                  playable={selected === null}
                   onClick={() => setSelected(s => s === key ? null : key)}
                 />
               );
@@ -79,19 +78,19 @@ export default function PieceDemo({ onBack, skin = 'clasica' }: { onBack: () => 
           <h2>Reglas dominicanas</h2>
           <div className="pdemo-rules">
             <div className="pdemo-rule">
-              <span className="pdemo-rule-icon">🎯</span>
+              <span className="pdemo-rule-index">01</span>
               <p><strong>Set:</strong> 0 (blanco) al 6 — 28 fichas en total.</p>
             </div>
             <div className="pdemo-rule">
-              <span className="pdemo-rule-icon">🏆</span>
+              <span className="pdemo-rule-index">02</span>
               <p><strong>Victoria normal:</strong> el ganador suma los pips restantes del equipo contrario.</p>
             </div>
             <div className="pdemo-rule">
-              <span className="pdemo-rule-icon">⚡</span>
+              <span className="pdemo-rule-index">03</span>
               <p><strong>Capicúa:</strong> si la última ficha encaja en ambos extremos del tablero → <em>30 puntos</em>.</p>
             </div>
             <div className="pdemo-rule">
-              <span className="pdemo-rule-icon">🔒</span>
+              <span className="pdemo-rule-index">04</span>
               {/* Antes decía "→ 30 puntos", que es incorrecto: la tranca NO da
                   un bono fijo. El equipo ganador suma todos los pips que
                   quedaron sobre la mesa (ver aplicarPase en

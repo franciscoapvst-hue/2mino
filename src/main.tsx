@@ -16,6 +16,7 @@ import './game.css';
 import './tutorial.css';
 import './footer.css';
 import './legal.css';
+import './button-interaction.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

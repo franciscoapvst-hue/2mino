@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2mino · TikTok "Así se juega aquí"</title>
+<!--
+  Segundo video de TikTok (concepto #4 de docs/PLAN_VIDEOS.md): las reglas
+  dominicanas en ritmo de lista, pensado para ir con música.
+
+  Todo el guion está escrito en PULSOS, no en segundos: con ?bpm=128 el video
+  entero se ajusta al tempo de la canción y cada corte cae en un golpe.
+  48 pulsos = 12 compases de 4/4 (24 s a 120 BPM, el valor por defecto).
+
+  Las reglas son las de ms-salas/src/game/logic.ts: capicúa +30
+  (PUNTOS_CAPICUA), pasó a todos +30 (PUNTOS_PASO_A_TODOS), tranca: gana la
+  pareja con menos pips y suma los de TODOS; partidas a 100, 150 o 200.
+
+  Controles: espacio = play/pausa · ←/→ = ±1 pulso · Z = zonas seguras.
+  ?export=1 deja el lienzo a 1:1 para exportar (ver exportar.py).
+  ?sfx=0 apaga los efectos (para mezclar solo con la canción).
+-->
+<style>
+:root {
+  --bg: #0a0f0d;
+  --ink: #f2ede3;
+  --muted: #b6beb4;
+  --amber: #ef9f2e;
+  --amber-hi: #f7ad3f;
+  --amber-ink: #201400;
+  --teal: #34d3b4;
+  --bone: #f1e8d6;
+  --pip: #20180f;
+  --font: "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #050706; color: var(--ink); font-family: var(--font); overflow: hidden; }
+
+#viewport { position: fixed; inset: 0 0 64px 0; overflow: hidden; }
+body.export #viewport { inset: 0; }
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px; overflow: hidden;
+  background: var(--bg); transform-origin: center center;
+}
+body.export #stage { left: 0; top: 0; transform: none !important; }
+.layer { position: absolute; inset: 0; }
+
+.felt {
+  background:
+    radial-gradient(90% 55% at 22% 12%, rgba(239, 159, 46, 0.16) 0%, transparent 55%),
+    radial-gradient(120% 80% at 50% 52%, #143a2d 0%, #0c2219 55%, #06120d 100%);
+}
+.felt::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(75% 60% at 50% 52%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+#beat { background: radial-gradient(60% 40% at 50% 50%, rgba(247, 173, 63, 0.22), transparent 70%); opacity: 0; }
+#flash { background: radial-gradient(70% 50% at 50% 50%, rgba(247, 173, 63, 0.9), rgba(239, 159, 46, 0.3) 50%, transparent 80%); opacity: 0; mix-blend-mode: screen; }
+#fade { background: var(--bg); opacity: 0; }
+
+.scene { position: absolute; inset: 0; visibility: hidden; transform-origin: 540px 900px; }
+.c { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; opacity: 0; }
+
+/* Cabecera de cada regla */
+.tag {
+  position: absolute; left: 50%; top: 200px; transform: translateX(-50%);
+  padding: 10px 24px; border-radius: 26px; white-space: nowrap;
+  background: rgba(239, 159, 46, 0.14); border: 2px solid rgba(239, 159, 46, 0.55);
+  color: var(--amber-hi); font-size: 28px; font-weight: 800; letter-spacing: 0.14em;
+}
+.title {
+  position: absolute; left: 60px; right: 60px; top: 268px; text-align: center;
+  font-size: 128px; font-weight: 900; letter-spacing: -0.045em; line-height: 1;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); transform-origin: 50% 60%;
+}
+.sub {
+  position: absolute; left: 110px; right: 110px; top: 420px; text-align: center;
+  font-size: 42px; font-weight: 650; line-height: 1.25; color: var(--muted); text-wrap: balance;
+}
+.sub b { color: var(--ink); }
+
+/* Ficha */
+.bone { display: block; width: 100%; height: 100%; overflow: visible; }
+.bone-body { fill: var(--bone); stroke: rgba(0, 0, 0, 0.12); stroke-width: 2; }
+.bone-div { stroke: rgba(30, 22, 12, 0.24); stroke-width: 4; stroke-linecap: round; }
+.bone .pip { fill: var(--pip); }
+.tile { position: absolute; left: 0; top: 0; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); }
+.back {
+  position: absolute; inset: 0; border-radius: 12px; background: #15241e;
+  border: 3px solid rgba(242, 237, 227, 0.3);
+  background-image: radial-gradient(circle, rgba(239, 159, 46, 0.75) 0 6px, transparent 7px);
+}
+
+/* Jugadores */
+.player { position: absolute; width: 0; height: 0; opacity: 0; }
+.player .av {
+  position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 46px; font-weight: 800;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.6), 0 0 0 5px rgba(10, 15, 13, 0.9);
+}
+.player.a .av { background: var(--amber); color: var(--amber-ink); }
+.player.b .av { background: var(--teal); color: #052019; }
+.player .ring {
+  position: absolute; left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%;
+  border: 5px solid var(--amber-hi); opacity: 0; box-shadow: 0 0 30px rgba(247, 173, 63, 0.55);
+}
+.player .name {
+  position: absolute; left: -120px; width: 240px; top: 64px; text-align: center;
+  font-size: 27px; font-weight: 750; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.pill {
+  padding: 10px 22px; border-radius: 24px; font-size: 30px; font-weight: 800;
+  background: rgba(5, 10, 8, 0.88); border: 2px solid rgba(242, 237, 227, 0.2);
+}
+.pill.hot { background: var(--amber); color: var(--amber-ink); border-color: transparent; box-shadow: 0 12px 30px -8px rgba(239, 159, 46, 0.7); }
+.stamp {
+  padding: 10px 40px 16px; border-radius: 28px; background: var(--amber); color: var(--amber-ink);
+  font-size: 132px; font-weight: 900; letter-spacing: -0.03em;
+  box-shadow: 0 30px 60px -16px rgba(0, 0, 0, 0.75), 0 0 0 6px rgba(32, 20, 0, 0.9), 0 0 90px rgba(239, 159, 46, 0.5);
+}
+.ghost { position: absolute; border-radius: 12px; border: 4px dashed var(--amber-hi); opacity: 0; box-shadow: 0 0 24px rgba(247, 173, 63, 0.45); }
+.endglow {
+  position: absolute; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 14px;
+  border: 5px solid var(--amber-hi); opacity: 0;
+  box-shadow: 0 0 34px 6px rgba(247, 173, 63, 0.6), inset 0 0 18px rgba(247, 173, 63, 0.4);
+}
+.arc { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; overflow: visible; pointer-events: none; }
+.arc path { fill: none; stroke: var(--amber-hi); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 10px rgba(247,173,63,.8)); }
+.particle { position: absolute; border-radius: 50%; opacity: 0; }
+
+/* Gancho */
+.hook { font-weight: 850; letter-spacing: -0.035em; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); }
+
+/* Tranca */
+.panel {
+  position: absolute; top: 1000px; width: 390px; height: 340px; border-radius: 30px;
+  background: rgba(5, 10, 8, 0.6); border: 3px solid rgba(242, 237, 227, 0.12); opacity: 0;
+}
+.panel h4 { position: absolute; top: 24px; width: 100%; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 0.12em; }
+.panel.a h4 { color: var(--amber-hi); }
+.panel.b h4 { color: var(--teal); }
+.panel .total { position: absolute; top: 190px; width: 100%; text-align: center; font-size: 110px; font-weight: 900; opacity: 0; font-variant-numeric: tabular-nums; }
+.panel .gana {
+  position: absolute; top: -24px; right: 24px; padding: 6px 16px; border-radius: 18px; opacity: 0;
+  background: var(--amber); color: var(--amber-ink); font-size: 24px; font-weight: 900; letter-spacing: 0.08em;
+}
+.flip { position: absolute; width: 104px; height: 56px; }
+.flip .face, .flip .back { position: absolute; inset: 0; }
+.board-fade { position: absolute; top: 700px; width: 220px; height: 160px; }
+
+/* A 200 */
+.score { font-size: 150px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.bar { position: absolute; top: 1150px; width: 340px; height: 22px; border-radius: 11px; background: rgba(242, 237, 227, 0.1); overflow: hidden; opacity: 0; }
+.bar i { display: block; height: 100%; border-radius: 11px; }
+
+/* Cierre */
+.lockup { display: flex; align-items: center; gap: 30px; }
+.lockup svg { width: 150px; height: 150px; filter: drop-shadow(0 16px 30px rgba(239,159,46,.35)); }
+.wordmark { font-size: 150px; font-weight: 850; letter-spacing: -0.045em; line-height: 1; }
+.wordmark span { color: var(--amber); }
+.cta-h { font-size: 104px; font-weight: 850; line-height: 1.02; letter-spacing: -0.035em; text-align: center; }
+.cta-h em { font-style: normal; color: var(--amber-hi); }
+.cta-btn {
+  padding: 34px 56px 38px; border-radius: 70px; background: var(--amber); color: var(--amber-ink);
+  font-size: 50px; font-weight: 850; box-shadow: 0 24px 60px -16px rgba(239, 159, 46, 0.75);
+}
+.cta-sub { font-size: 40px; font-weight: 650; color: var(--muted); text-align: center; }
+
+#safe { pointer-events: none; display: none; z-index: 50; }
+#safe.on { display: block; }
+#safe div { position: absolute; background: rgba(255, 40, 60, 0.22); border: 2px dashed rgba(255, 80, 90, 0.8); }
+
+#controls {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 64px; padding: 0 20px;
+  display: flex; align-items: center; gap: 14px; background: #0d1210;
+  border-top: 1px solid rgba(242, 237, 227, 0.08); font-size: 14px;
+}
+body.export #controls { display: none; }
+#controls button {
+  height: 38px; min-width: 38px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(242, 237, 227, 0.16); background: #18201d; color: var(--ink);
+  font: 600 14px var(--font); white-space: nowrap;
+}
+#controls button:hover { border-color: var(--amber); }
+#controls button.on { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+#scrub { flex: 1; min-width: 80px; accent-color: var(--amber); }
+#clock { font-variant-numeric: tabular-nums; min-width: 150px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="stage">
+    <div class="layer felt"></div>
+    <div id="beat" class="layer"></div>
+
+    <!-- 0 · Gancho (pulsos 0–8) -->
+    <div class="scene" id="s0">
+      <div class="c hook" id="h1" style="left:540px;top:600px;font-size:96px">Si tu app de dominó</div>
+      <div class="c hook" id="h2" style="left:540px;top:712px;font-size:96px">no tiene capicúa…</div>
+      <div class="c hook" id="h3" style="left:540px;top:880px;font-size:124px;font-weight:900;color:var(--amber-hi)">…no es dominó.</div>
+      <div id="h5"></div>
+      <div class="c hook" id="h4" style="left:540px;top:1360px;font-size:72px;color:var(--ink)">Así se juega aquí 👇</div>
+    </div>
+
+    <!-- 1 · Capicúa (8–16) -->
+    <div class="scene" id="s1">
+      <div class="tag">REGLA 1 DE 4</div>
+      <div class="title">Capi<span style="color:var(--amber-hi)">cúa</span></div>
+      <div class="sub">La última ficha entra <b>por los dos lados</b></div>
+      <div class="ghost" id="s1gL"></div><div class="ghost" id="s1gR"></div>
+      <div id="s1tiles"></div>
+      <div class="endglow" id="s1eL"></div><div class="endglow" id="s1eR"></div>
+      <svg class="arc" viewBox="0 0 1080 1920"><path id="s1arc" d="M225 965 Q 540 790 855 965"/></svg>
+      <div id="s1burst"></div>
+      <div class="c stamp" id="s1stamp" style="left:540px;top:1260px">+30</div>
+    </div>
+
+    <!-- 2 · Pasó a todos (16–24) -->
+    <div class="scene" id="s2">
+      <div class="tag">REGLA 2 DE 4</div>
+      <div class="title">Pasó a <span style="color:var(--amber-hi)">todos</span></div>
+      <div class="sub">Tiras, <b>pasan los tres</b> y vuelves a jugar</div>
+      <div id="s2players"></div>
+      <div id="s2tiles"></div>
+      <div class="c pill" id="s2pJuan" style="left:150px;top:775px">Paso</div>
+      <div class="c pill" id="s2pAna" style="left:700px;top:640px">Paso</div>
+      <div class="c pill" id="s2pPedro" style="left:860px;top:775px">Paso</div>
+      <div class="c pill hot" id="s2banner" style="left:540px;top:880px;font-size:42px;padding:14px 30px">¡Pasaron todos!</div>
+      <div id="s2burst"></div>
+      <div class="c stamp" id="s2stamp" style="left:540px;top:880px">+30</div>
+    </div>
+
+    <!-- 3 · Tranca (24–32) -->
+    <div class="scene" id="s3">
+      <div class="tag">REGLA 3 DE 4</div>
+      <div class="title">Tran<span style="color:var(--amber-hi)">ca</span></div>
+      <div class="sub">Nadie puede jugar: <b>gana la pareja con menos puntos</b> y se lleva todos</div>
+      <div id="s3tiles"></div>
+      <div class="board-fade" style="left:0;background:linear-gradient(90deg,#0b2018 25%,transparent)"></div>
+      <div class="board-fade" style="right:0;background:linear-gradient(270deg,#0b2018 25%,transparent)"></div>
+      <div class="c pill" id="s3lock" style="left:540px;top:895px;font-size:42px;padding:14px 30px">🔒 Trancado</div>
+      <div class="panel a" id="s3pA" style="left:85px"><div class="gana">GANA</div><h4>NOSOTROS</h4><div class="total" style="color:var(--amber-hi)">12</div></div>
+      <div class="panel b" id="s3pB" style="left:530px"><h4>ELLOS</h4><div class="total" style="color:var(--teal)">26</div></div>
+      <div class="c" id="s3eq" style="left:505px;top:1440px;font-size:72px;font-weight:850">12 + 26 = <span id="s3sum" style="display:inline-block;color:var(--amber-hi)">38</span></div>
+    </div>
+
+    <!-- 4 · A 200, en parejas (32–40) -->
+    <div class="scene" id="s4">
+      <div class="tag">REGLA 4 DE 4</div>
+      <div class="title">A <span style="color:var(--amber-hi)">200</span></div>
+      <div class="sub">En parejas: <b>tú y tu pareja</b> contra los de enfrente</div>
+      <div id="s4players"></div>
+      <div class="c" id="s4vs" style="left:505px;top:780px;font-size:44px;font-weight:900;color:var(--muted)">VS</div>
+      <div class="c" id="s4lA" style="left:275px;top:890px;font-size:28px;font-weight:800;letter-spacing:.12em;color:var(--amber-hi)">NOSOTROS</div>
+      <div class="c" id="s4lB" style="left:735px;top:890px;font-size:28px;font-weight:800;letter-spacing:.12em;color:var(--teal)">ELLOS</div>
+      <div class="c score" id="s4sA" style="left:275px;top:1030px;color:var(--amber-hi)">150</div>
+      <div class="c score" id="s4sB" style="left:735px;top:1030px;color:var(--teal)">160</div>
+      <div class="bar" id="s4bA" style="left:105px"><i style="background:var(--amber)"></i></div>
+      <div class="bar" id="s4bB" style="left:565px"><i style="background:var(--teal)"></i></div>
+      <div id="s4burst"></div>
+      <div class="c stamp" id="s4stamp" style="left:505px;top:1290px;font-size:112px">¡PARTIDA!</div>
+      <div class="c" id="s4note" style="left:505px;top:1440px;font-size:36px;font-weight:650;color:var(--muted)">También a 100 o a 150</div>
+    </div>
+
+    <!-- 5 · Cierre (40–48) -->
+    <div class="scene" id="s5">
+      <div class="c lockup" id="c1" style="left:520px;top:540px">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="#ef9f2e"/>
+          <rect x="9" y="19" width="46" height="26" rx="5" fill="#f1e8d6" stroke="rgba(0,0,0,0.15)" stroke-width="1.5"/>
+          <line x1="32" y1="21" x2="32" y2="43" stroke="rgba(30,22,12,0.25)" stroke-width="2" stroke-linecap="round"/>
+          <g fill="#20180f"><circle cx="16" cy="25" r="2.3"/><circle cx="16" cy="32" r="2.3"/><circle cx="16" cy="39" r="2.3"/><circle cx="25" cy="25" r="2.3"/><circle cx="25" cy="32" r="2.3"/><circle cx="25" cy="39" r="2.3"/><circle cx="39" cy="25" r="2.3"/><circle cx="39" cy="32" r="2.3"/><circle cx="39" cy="39" r="2.3"/><circle cx="48" cy="25" r="2.3"/><circle cx="48" cy="32" r="2.3"/><circle cx="48" cy="39" r="2.3"/></g>
+        </svg>
+        <span class="wordmark">2<span>mino</span></span>
+      </div>
+      <div class="c cta-h" id="c2" style="left:520px;top:850px">Crea la mesa<br>y manda el <em>link</em></div>
+      <div class="c cta-btn" id="c3" style="left:520px;top:1110px">Juega gratis en <b>2mino.online</b></div>
+      <div class="c cta-sub" id="c4" style="left:520px;top:1270px">Sin descargar · Sin registrarte</div>
+    </div>
+
+    <div id="flash" class="layer"></div>
+    <div id="fade" class="layer"></div>
+    <div id="safe" class="layer">
+      <div style="left:0;right:0;top:0;height:150px"></div>
+      <div style="left:0;right:0;bottom:0;height:380px"></div>
+      <div style="right:0;width:160px;top:150px;bottom:380px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <button id="play">▶︎</button>
+  <button id="restart" title="Desde el inicio">⟲</button>
+  <span id="clock"></span>
+  <input id="scrub" type="range" min="0" step="0.01" value="0">
+  <button id="soundBtn">🔇 Activar sonido</button>
+  <button id="safeBtn" title="Zonas seguras (Z)">Zonas seguras</button>
+</div>
+
+<script>
+// ── tempo ──────────────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+const BPM = Number(params.get('bpm')) || 120;
+const SFX_ON = params.get('sfx') !== '0';
+const BEATS = 48;               // 12 compases de 4/4
+const SPB = 60 / BPM;           // segundos por pulso
+const DURATION = BEATS * SPB;
+
+// ── utilidades ─────────────────────────────────────────────
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const ease = {
+  out: p => 1 - Math.pow(1 - p, 3),
+  in: p => p * p * p,
+  inOut: p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  back: p => { const c1 = 2.2, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); },
+};
+const rand = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const css = (el, o, tf) => { el.style.opacity = o; if (tf !== undefined) el.style.transform = tf; };
+const base = el => (el.classList.contains('c') ? 'translate(-50%, -50%) ' : '');
+
+// Entrada con rebote, en pulsos
+function pop(el, b, at, { dur = 0.5, from = 0.6, y = 0, extra = '' } = {}) {
+  const p = prog(b, at, at + dur);
+  css(el, clamp(p * 3), `${base(el)}translateY(${(1 - ease.out(p)) * y}px) scale(${lerp(from, 1, clamp(ease.back(p), 0, 1.25))}) ${extra}`);
+  return p;
+}
+// Sello que cae de golpe
+function slam(el, b, at, rot = -6) {
+  const p = prog(b, at, at + 0.45);
+  css(el, clamp(p * 4), `${base(el)}rotate(${rot}deg) scale(${lerp(2.3, 1, ease.back(p))})`);
+}
+// Latido corto en cada pulso (0 → 1 → decae)
+const pulse = b => (b < 0 ? 0 : Math.exp(-5 * (b - Math.floor(b))));
+
+// ── fichas ─────────────────────────────────────────────────
+const PIPS = {
+  0: [], 1: [[.5, .5]], 2: [[.25, .25], [.75, .75]], 3: [[.25, .25], [.5, .5], [.75, .75]],
+  4: [[.25, .25], [.75, .25], [.25, .75], [.75, .75]],
+  5: [[.25, .25], [.75, .25], [.25, .75], [.75, .75], [.5, .5]],
+  6: [[.27, .22], [.27, .5], [.27, .78], [.73, .22], [.73, .5], [.73, .78]],
+};
+function boneSVG(a, b, h = 108) {
+  const half = (n, ox) => PIPS[n].map(([x, y]) => `<circle cx="${ox + 10 + x * 80}" cy="${h / 2 + (y - 0.5) * 80}" r="9"/>`).join('');
+  return `<svg class="bone" viewBox="0 0 200 ${h}"><rect class="bone-body" x="2" y="2" width="196" height="${h - 4}" rx="16"/>`
+    + `<line class="bone-div" x1="100" y1="16" x2="100" y2="${h - 16}"/><g class="pip">${half(a, 0)}${half(b, 100)}</g></svg>`;
+}
+// Ficha en proporción de la app (100×54)
+const TW = 140, TH = 76;
+function mkTile(parent, a, b, w = TW, h = TH) {
+  const el = document.createElement('div');
+  el.className = 'tile'; el.style.width = w + 'px'; el.style.height = h + 'px';
+  el.innerHTML = boneSVG(a, b); el._w = w; el._h = h;
+  $(parent).appendChild(el); return el;
+}
+const place = (el, x, y, r = 0, s = 1, o = 1) =>
+  css(el, o, `translate(${x - el._w / 2}px, ${y - el._h / 2}px) rotate(${r}deg) scale(${s})`);
+const box = (el, x, y, w, h) => Object.assign(el.style, { left: x - w / 2 + 'px', top: y - h / 2 + 'px', width: w + 'px', height: h + 'px' });
+
+function mkPlayer(parent, x, y, team, letter, name) {
+  const el = document.createElement('div');
+  el.className = `player ${team}`; el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.innerHTML = `<div class="ring"></div><div class="av">${letter}</div><div class="name">${name}</div>`;
+  $(parent).appendChild(el); return el;
+}
+// Anillo de turno; un jugador puede tener varios turnos: [[desde, hasta], …]
+function ring(el, b, turnos) {
+  const r = el.querySelector('.ring');
+  const o = Math.max(...turnos.map(([a, z]) => clamp(Math.min(prog(b, a, a + 0.25), 1 - prog(b, z - 0.25, z)))));
+  r.style.opacity = o * (0.7 + 0.3 * pulse(b));
+  r.style.transform = `scale(${1 + 0.06 * pulse(b)})`;
+}
+
+// Chispas de fichas y pintas (física en segundos, disparo en pulsos)
+function mkBurst(parent, x, y, at, seed) {
+  const parts = Array.from({ length: 26 }, (_, i) => {
+    const k = seed * 100 + i, el = document.createElement('div');
+    el.className = 'particle';
+    const size = 12 + rand(k) * 18, kind = i % 3;
+    el.style.width = el.style.height = size + 'px';
+    el.style.background = kind === 0 ? 'var(--amber-hi)' : kind === 1 ? 'var(--bone)' : 'var(--pip)';
+    if (kind === 2) el.style.boxShadow = '0 0 0 3px var(--bone)';
+    $(parent).appendChild(el);
+    const ang = -Math.PI * (0.05 + rand(k + 50) * 0.9);
+    return { el, size, vx: Math.cos(ang) * (420 + rand(k + 20) * 760), vy: Math.sin(ang) * (500 + rand(k + 30) * 860), life: 0.9 + rand(k + 40) * 0.5 };
+  });
+  return b => parts.forEach(p => {
+    const dt = (b - at) * SPB;
+    if (dt <= 0 || dt > p.life) { p.el.style.opacity = 0; return; }
+    css(p.el, 1 - Math.pow(dt / p.life, 2),
+      `translate(${x + p.vx * dt - p.size / 2}px, ${y + p.vy * dt + 950 * dt * dt - p.size / 2}px)`);
+  });
+}
+
+// ── escenas: [id, pulso inicial, pulso final] ───────────────
+const SCENES = [['#s0', 0, 8], ['#s1', 8, 16], ['#s2', 16, 24], ['#s3', 24, 32], ['#s4', 32, 40], ['#s5', 40, 48]];
+
+// 1 · Capicúa: [4|2][2|6][6|1][1|5]; puntas 4 y 5. [5|4] cabe en las dos.
+const S1Y = 1010, S1X = i => 260 + 140 * i;
+const s1chain = [[4, 2], [2, 6], [6, 1], [1, 5]].map(([a, b], i) => ({ el: mkTile('#s1tiles', a, b), x: S1X(i) }));
+const s1final = mkTile('#s1tiles', 5, 4);
+box($('#s1gL'), S1X(-1), S1Y, TW, TH); box($('#s1gR'), S1X(4), S1Y, TW, TH);
+const hookTile = mkTile('#h5', 5, 5, 300, 162);
+const s1burst = mkBurst('#s1burst', S1X(4), S1Y, 12, 1);
+const s1arcLen = $('#s1arc').getTotalLength(); $('#s1arc').style.strokeDasharray = s1arcLen;
+
+// 2 · Pasó a todos: tú pones [3|0]; las puntas quedan 5 y 0, nadie lleva.
+//     Pasan Juan, Ana y Pedro (el orden de turnos de la app) y vuelves con [0|4].
+const S2Y = 1075, S2X = i => 260 + 140 * i;
+const s2p = {
+  ana: mkPlayer('#s2players', 540, 640, 'a', 'A', 'Ana'),
+  juan: mkPlayer('#s2players', 150, 870, 'b', 'J', 'Juan'),
+  pedro: mkPlayer('#s2players', 860, 870, 'b', 'P', 'Pedro'),
+  tu: mkPlayer('#s2players', 540, 1320, 'a', 'T', 'Tú'),
+};
+const s2chain = [[5, 2], [2, 6], [6, 3]].map(([a, b], i) => ({ el: mkTile('#s2tiles', a, b), x: S2X(i) }));
+const s2play1 = mkTile('#s2tiles', 3, 0), s2play2 = mkTile('#s2tiles', 0, 4);
+const s2burst = mkBurst('#s2burst', 540, 880, 22, 2);
+
+// 3 · Tranca: puntas 6 y 6 con los 6 ya jugados; nadie lleva 6.
+//     Nosotros [1|2][0|3][2|4] = 12 · Ellos [5|5][4|5][3|4] = 26 → 38 para nosotros.
+const s3board = [[6, 5], [5, 0], [0, 6]].map(([a, b], i) => ({ el: mkTile('#s3tiles', a, b), x: 400 + 140 * i }));
+const FW = 104, FH = 56;
+function mkFlip(panel, a, b, i) {
+  const el = document.createElement('div');
+  el.className = 'flip'; el.style.left = (195 - (3 * FW + 2 * 12) / 2 + i * (FW + 12)) + 'px'; el.style.top = '100px';
+  el.innerHTML = `<div class="back"></div><div class="face">${boneSVG(a, b)}</div>`;
+  $(panel).appendChild(el); return el;
+}
+const s3flips = [
+  ...[[1, 2], [0, 3], [2, 4]].map(([a, b], i) => ({ el: mkFlip('#s3pA', a, b, i), at: 26 + i * 0.25 })),
+  ...[[5, 5], [4, 5], [3, 4]].map(([a, b], i) => ({ el: mkFlip('#s3pB', a, b, i), at: 27 + i * 0.25 })),
+];
+
+// 4 · A 200: el marcador sube en cada pulso hasta cerrar la partida
+const s4p = [
+  mkPlayer('#s4players', 215, 780, 'a', 'T', ''), mkPlayer('#s4players', 335, 780, 'a', 'A', ''),
+  mkPlayer('#s4players', 675, 780, 'b', 'J', ''), mkPlayer('#s4players', 795, 780, 'b', 'P', ''),
+];
+const S4STEPS = [[33, 170], [34, 185], [35, 200]];
+const s4burst = mkBurst('#s4burst', 505, 1290, 36, 4);
+
+// ── render ─────────────────────────────────────────────────
+function renderAt(t) {
+  t = clamp(t, 0, DURATION);
+  const b = t / SPB;
+
+  // Escena visible, golpe de entrada en cada corte y destello
+  SCENES.forEach(([sel, a, z]) => {
+    const el = $(sel), on = b >= a && (b < z || z === BEATS);
+    el.style.visibility = on ? 'visible' : 'hidden';
+    if (on) el.style.transform = `scale(${1 + 0.06 * (1 - ease.out(prog(b, a, a + 0.75))) + 0.008 * pulse(b)})`;
+  });
+  const cut = SCENES.slice(1).reduce((m, [, a]) => Math.max(m, b >= a ? 1 - prog(b, a, a + 0.5) : 0), 0);
+  $('#flash').style.opacity = cut * 0.4;
+  $('#beat').style.opacity = pulse(b) * (b < BEATS - 0.5 ? 1 : 0);
+  $('#fade').style.opacity = ease.inOut(prog(b, BEATS - 0.5, BEATS));
+
+  // Cabeceras de las reglas: tag, título de golpe y subtítulo
+  SCENES.slice(1, 5).forEach(([sel, a]) => {
+    const sc = $(sel);
+    pop($('.tag', sc), b, a, { from: 0.8 }); $('.tag', sc).style.transform = `translateX(-50%) ${$('.tag', sc).style.transform}`;
+    const tp = prog(b, a, a + 0.4);
+    css($('.title', sc), clamp(tp * 4), `scale(${lerp(1.7, 1, ease.back(tp))})`);
+    const sp = ease.out(prog(b, a + 0.5, a + 1));
+    css($('.sub', sc), sp, `translateY(${(1 - sp) * 24}px)`);
+  });
+
+  // ── 0 · Gancho
+  pop($('#h1'), b, 0, { y: 30 });
+  pop($('#h2'), b, 2, { y: 30 });
+  const dim = 1 - 0.45 * ease.out(prog(b, 4, 4.4));
+  $('#h1').style.opacity *= dim; $('#h2').style.opacity *= dim;
+  {
+    const p = prog(b, 4, 4.45), sh = b >= 4 && b < 4.6 ? 14 * (1 - prog(b, 4, 4.6)) : 0;
+    css($('#h3'), clamp(p * 4), `translate(-50%, -50%) translate(${sh * Math.sin(b * 60)}px, ${sh * Math.cos(b * 53)}px) rotate(-3deg) scale(${lerp(2.2, 1, ease.back(p))})`);
+  }
+  {
+    const p = prog(b, 4, 4.4), land = 1 + 0.08 * Math.sin(Math.PI * prog(b, 4.4, 4.7));
+    place(hookTile, 540, lerp(700, 1120, ease.in(p)), lerp(-40, -8, ease.out(p)), lerp(1.5, 1, ease.out(p)) * land, b >= 4 ? 1 : 0);
+  }
+  pop($('#h4'), b, 6, { y: 40, from: 0.85 });
+  $('#h4').style.transform += ` translateY(${6 * pulse(b) * (b >= 6.5 ? 1 : 0)}px)`;
+
+  // ── 1 · Capicúa
+  s1chain.forEach(c => place(c.el, c.x, S1Y));
+  {
+    const K = [[8.75, 540, 780, -6, 1.25], [10, 200, 860, -10, 1.25], [11, 770, 860, 8, 1.25], [11.5, 770, 860, 8, 1.25]];
+    let [, x, y, r, s] = K[0];
+    for (let k = 0; k < K.length - 1; k++) {
+      const [ta, xa, ya, ra, sa] = K[k], [tb, xb, yb, rb, sb] = K[k + 1];
+      if (b >= ta) { const e = ease.inOut(prog(b, ta, tb)); x = lerp(xa, xb, e); y = lerp(ya, yb, e); r = lerp(ra, rb, e); s = lerp(sa, sb, e); }
+    }
+    if (b >= 11.5) { const e = ease.in(prog(b, 11.5, 12)); x = lerp(770, S1X(4), e); y = lerp(860, S1Y, e); r = lerp(8, 0, e); s = lerp(1.25, 1, e); }
+    const appear = clamp(ease.back(prog(b, 8.75, 9.25)), 0, 1.2);
+    const settle = 1 + 0.1 * Math.sin(Math.PI * prog(b, 12, 12.4));
+    place(s1final, x, y + (b < 10 ? 8 * Math.sin(b * Math.PI) : 0), r, s * appear * settle, b >= 8.75 ? 1 : 0);
+  }
+  const gO = clamp(Math.min(prog(b, 9.25, 9.75), 1 - prog(b, 11.9, 12.05))) * (0.65 + 0.35 * Math.sin(b * 7));
+  css($('#s1gL'), gO); css($('#s1gR'), gO);
+  {
+    const pre = clamp(Math.min(prog(b, 9.25, 9.75), 1 - prog(b, 11.95, 12))), post = prog(b, 12, 12.1);
+    const o = Math.max(pre * (0.6 + 0.4 * Math.sin(b * 7)), post * (0.75 + 0.25 * pulse(b)));
+    Object.assign($('#s1eL').style, { left: S1X(0) - 35 + 'px', top: S1Y + 'px', opacity: o });
+    Object.assign($('#s1eR').style, { left: (b < 12 ? S1X(3) : S1X(4)) + 35 + 'px', top: S1Y + 'px', opacity: o });
+  }
+  $('#s1arc').style.strokeDashoffset = s1arcLen * (1 - ease.out(prog(b, 12.1, 12.8)));
+  $('#s1arc').parentNode.style.opacity = prog(b, 12.1, 12.2);
+  s1burst(b);
+  slam($('#s1stamp'), b, 12.25);
+
+  // ── 2 · Pasó a todos
+  [['tu', 16.25], ['ana', 16.4], ['juan', 16.55], ['pedro', 16.7]].forEach(([k, at]) => pop(s2p[k], b, at));
+  ring(s2p.tu, b, [[16.5, 17.2], [20.6, 22.3]]); ring(s2p.juan, b, [[17.6, 18.3]]);
+  ring(s2p.ana, b, [[18.6, 19.3]]); ring(s2p.pedro, b, [[19.6, 20.3]]);
+  s2chain.forEach(c => place(c.el, c.x, S2Y));
+  const fly = (el, at, x) => {
+    const p = prog(b, at - 0.5, at), e = ease.out(p);
+    const land = 1 + 0.08 * Math.sin(Math.PI * prog(b, at, at + 0.35));
+    place(el, lerp(540, x, e), lerp(1320, S2Y, e), lerp(-30, 0, e), lerp(0.6, 1, e) * land, p > 0 ? 1 : 0);
+  };
+  fly(s2play1, 17, S2X(3)); fly(s2play2, 22, S2X(4));
+  [['#s2pJuan', 18], ['#s2pAna', 19], ['#s2pPedro', 20]].forEach(([sel, at]) => {
+    pop($(sel), b, at, { dur: 0.35 }); $(sel).style.opacity *= 1 - prog(b, 21.6, 21.9);
+  });
+  pop($('#s2banner'), b, 21, { from: 0.7 }); $('#s2banner').style.opacity *= 1 - prog(b, 21.9, 22.05);
+  s2burst(b);
+  slam($('#s2stamp'), b, 22.15);
+
+  // ── 3 · Tranca
+  s3board.forEach(c => place(c.el, c.x, 780));
+  {
+    const p = prog(b, 25, 25.4), sh = b >= 25 && b < 25.5 ? 10 * (1 - prog(b, 25, 25.5)) : 0;
+    css($('#s3lock'), clamp(p * 4), `translate(-50%, -50%) translateX(${sh * Math.sin(b * 70)}px) scale(${lerp(1.8, 1, ease.back(p))})`);
+  }
+  pop($('#s3pA'), b, 25.5, { y: 40, from: 0.9 }); pop($('#s3pB'), b, 25.75, { y: 40, from: 0.9 });
+  s3flips.forEach(f => {
+    const p = prog(b, f.at, f.at + 0.4);
+    f.el.querySelector('.back').style.opacity = p < 0.5 ? 1 : 0;
+    f.el.querySelector('.face').style.opacity = p < 0.5 ? 0 : 1;
+    f.el.style.transform = `scaleX(${Math.abs(1 - 2 * p)})`;
+  });
+  [['#s3pA', 28], ['#s3pB', 28]].forEach(([sel, at]) => pop($('.total', $(sel)), b, at, { from: 0.4 }));
+  {
+    const w = prog(b, 28.5, 28.8);
+    $('#s3pA').style.borderColor = w > 0 ? `rgba(247, 173, 63, ${0.4 + 0.5 * pulse(b)})` : '';
+    $('#s3pA').style.boxShadow = w > 0 ? `0 0 ${40 + 30 * pulse(b)}px rgba(247, 173, 63, .35)` : '';
+    $('#s3pB').style.filter = `brightness(${1 - 0.35 * w})`;
+    pop($('.gana', $('#s3pA')), b, 28.5);
+  }
+  pop($('#s3eq'), b, 29, { y: 30, from: 0.8 });
+  {
+    const p = prog(b, 30, 30.4), sum = $('#s3sum');
+    sum.style.transform = `scale(${b < 30 ? 1 : lerp(1.9, 1, ease.back(p)) * (1 + 0.06 * pulse(b))})`;
+    sum.style.opacity = b < 30 ? 0.25 : 1;
+    sum.style.textShadow = b < 30 ? 'none' : `0 0 ${30 + 30 * pulse(b)}px rgba(247, 173, 63, .8)`;
+  }
+
+  // ── 4 · A 200
+  s4p.forEach((el, i) => {
+    pop(el, b, 32.4 + i * 0.15);
+    if (b >= 36) el.style.transform += ` translateY(${-(i < 2 ? 18 : 4) * pulse(b)}px)`;
+  });
+  pop($('#s4vs'), b, 33); pop($('#s4lA'), b, 32.8); pop($('#s4lB'), b, 32.8);
+  let sA = 150;
+  S4STEPS.forEach(([at, v], i) => { if (b >= at) sA = Math.round(lerp(i ? S4STEPS[i - 1][1] : 150, v, ease.out(prog(b, at, at + 0.35)))); });
+  $('#s4sA').textContent = sA;
+  pop($('#s4sA'), b, 32.8); pop($('#s4sB'), b, 32.8);
+  const hit = S4STEPS.reduce((m, [at]) => Math.max(m, b >= at ? 1 - prog(b, at, at + 0.4) : 0), 0);
+  $('#s4sA').style.transform += ` scale(${1 + 0.12 * hit})`;
+  pop($('#s4bA'), b, 32.8); pop($('#s4bB'), b, 32.8);
+  $('#s4bA i').style.width = sA / 2 + '%'; $('#s4bB i').style.width = 160 / 2 + '%';
+  $('#s4sB').style.filter = `brightness(${1 - 0.35 * prog(b, 36, 36.3)})`;
+  s4burst(b);
+  slam($('#s4stamp'), b, 36, -5);
+  pop($('#s4note'), b, 37, { y: 20, from: 0.9 });
+
+  // ── 5 · Cierre
+  pop($('#c1'), b, 40, { from: 0.5 });
+  pop($('#c2'), b, 41, { y: 40, from: 0.85 });
+  pop($('#c3'), b, 42, { from: 0.7 });
+  if (b >= 43) $('#c3').style.transform += ` scale(${1 + 0.04 * pulse(b)})`;
+  pop($('#c4'), b, 43, { y: 20, from: 0.9 });
+}
+window.renderAt = renderAt;
+window.DURATION = DURATION;
+
+// ── sonido ─────────────────────────────────────────────────
+// Efectos sintetizados (sin archivos). La canción la pone quien publica: con
+// exportar.py --musica se mezcla, o se añade en TikTok. Los efectos quedan
+// bajos para no pelear con la música.
+const noiseCache = new WeakMap();
+function noiseFor(ctx) {
+  if (!noiseCache.has(ctx)) {
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = rand(i * 0.37) * 2 - 1;
+    noiseCache.set(ctx, buf);
+  }
+  return noiseCache.get(ctx);
+}
+function env(ctx, dest, w, peak, a, d) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, w); g.gain.exponentialRampToValueAtTime(peak, w + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, w + a + d); g.connect(dest); return g;
+}
+function osc(ctx, dest, w, dur, type, f0, f1 = f0) {
+  const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, w);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, w + dur);
+  o.connect(dest); o.start(w); o.stop(w + dur + 0.1); return o;
+}
+function nz(ctx, dest, w, dur, type, f0, f1 = f0, q = 1) {
+  const src = ctx.createBufferSource(); src.buffer = noiseFor(ctx);
+  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, w);
+  if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, w + dur);
+  src.connect(f); f.connect(dest); src.start(w); src.stop(w + dur + 0.1);
+}
+const SFX = {
+  pop(ctx, out, w, p = 1, g = 0.3) { osc(ctx, env(ctx, out, w, g, 0.005, 0.14), w, 0.08, 'sine', 500 * p, 900 * p); },
+  tick(ctx, out, w) { osc(ctx, env(ctx, out, w, 0.1, 0.001, 0.03), w, 0.03, 'sine', 2300); },
+  whoosh(ctx, out, w, dur = 0.5, dir = 'up', g = 0.2) {
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, w); e.gain.linearRampToValueAtTime(g, w + dur * 0.6);
+    e.gain.exponentialRampToValueAtTime(0.0001, w + dur); e.connect(out);
+    nz(ctx, e, w, dur, 'bandpass', dir === 'up' ? 500 : 3200, dir === 'up' ? 4000 : 400, 0.9);
+  },
+  chime(ctx, out, w, notes, g = 0.14) {
+    notes.forEach((n, i) => {
+      const t = w + i * 0.07;
+      osc(ctx, env(ctx, out, t, g, 0.005, 0.8), t, 0.8, 'sine', n);
+      osc(ctx, env(ctx, out, t, g * 0.35, 0.005, 0.45), t, 0.45, 'sine', n * 2);
+    });
+  },
+  clack(ctx, out, w, k = 1) {
+    nz(ctx, env(ctx, out, w, 0.6 * k, 0.001, 0.05), w, 0.06, 'bandpass', 2600, 2600, 1.4);
+    osc(ctx, env(ctx, out, w, 0.3 * k, 0.001, 0.06), w, 0.06, 'triangle', 1100, 700);
+    osc(ctx, env(ctx, out, w, 0.45 * k, 0.002, 0.1), w, 0.1, 'sine', 160, 70);
+  },
+  knock(ctx, out, w) {
+    [0, 0.13].forEach(d => {
+      osc(ctx, env(ctx, out, w + d, 0.7, 0.002, 0.11), w + d, 0.11, 'sine', 190, 100);
+      nz(ctx, env(ctx, out, w + d, 0.3, 0.001, 0.04), w + d, 0.05, 'lowpass', 900);
+    });
+  },
+  impact(ctx, out, w) {
+    osc(ctx, env(ctx, out, w, 0.75, 0.003, 0.9), w, 0.8, 'sine', 120, 38);
+    SFX.clack(ctx, out, w, 1.4);
+    nz(ctx, env(ctx, out, w, 0.25, 0.002, 0.7), w, 0.7, 'highpass', 2500, 6000);
+  },
+  stinger(ctx, out, w) {
+    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+      const t = w + i * 0.035;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      lp.connect(env(ctx, out, t, 0.06, 0.01, 0.8)); osc(ctx, lp, t, 0.8, 'sawtooth', n);
+    });
+  },
+  blips(ctx, out, w) {
+    for (let i = 0; i < 4; i++) { const t = w + i * 0.05; osc(ctx, env(ctx, out, t, 0.1, 0.002, 0.035), t, 0.035, 'sine', 1000 + i * 160); }
+  },
+};
+const CUES = [
+  [0, 'pop', 1.0], [2, 'pop', 1.15], [4, 'impact'], [6, 'whoosh', 0.45, 'up'],
+  [8, 'pop', 0.9], [8.75, 'pop', 1.3, 0.2], [10, 'whoosh', 0.35, 'down', 0.15], [11, 'whoosh', 0.35, 'down', 0.15],
+  [11.5, 'whoosh', 0.25, 'down', 0.2], [12, 'impact'], [12.25, 'stinger'],
+  [16, 'pop', 0.9], [17, 'clack'], [18, 'knock'], [19, 'knock'], [20, 'knock'], [21, 'chime', [880, 1174.66]],
+  [22, 'clack', 1.2], [22.15, 'stinger'],
+  [24, 'pop', 0.9], [25, 'impact'], [26, 'tick'], [26.25, 'tick'], [26.5, 'tick'], [27, 'tick'], [27.25, 'tick'], [27.5, 'tick'],
+  [28, 'chime', [659.25, 987.77]], [29, 'pop', 1.1], [30, 'impact'], [30.15, 'stinger'],
+  [32, 'pop', 0.9], [33, 'blips'], [34, 'blips'], [35, 'blips'], [36, 'impact'], [36.15, 'stinger'],
+  [40, 'whoosh', 0.6, 'up', 0.2], [40, 'pop', 0.9], [41, 'pop', 1.0], [42, 'chime', [783.99, 1174.66, 1567.98], 0.12], [43, 'pop', 1.2],
+];
+const cueTime = c => c[0] * SPB;
+const playCue = (ctx, out, when, [, name, ...args]) => SFX[name](ctx, out, when, ...args);
+function buildOut(ctx) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.001;
+  const master = ctx.createGain(); master.gain.value = 0.5;
+  comp.connect(master); master.connect(ctx.destination);
+  return comp;
+}
+async function renderAudio() {
+  const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(sr * DURATION), sr);
+  const out = buildOut(ctx);
+  if (SFX_ON) CUES.forEach(c => playCue(ctx, out, cueTime(c), c));
+  return encodeWav(await ctx.startRendering());
+}
+function encodeWav(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, v = new DataView(new ArrayBuffer(44 + len * ch * 2));
+  const str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + len * ch * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true);
+  v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, len * ch * 2, true);
+  const chans = [...Array(ch)].map((_, i) => buf.getChannelData(i));
+  let o = 44;
+  for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(chans[c][i], -1, 1) * 0x7fff, true);
+  return new Blob([v], { type: 'audio/wav' });
+}
+window.renderAudio = renderAudio;
+
+// ── reproducción ───────────────────────────────────────────
+const EXPORT = params.has('export');
+if (EXPORT) document.body.classList.add('export');
+let cur = Number(params.get('t')) || 0, playing = false, last = 0;
+const scrub = $('#scrub'), clock = $('#clock'), playBtn = $('#play'), soundBtn = $('#soundBtn');
+scrub.max = DURATION;
+
+let actx = null, session = null, anchor = null, schedUntil = 0, soundOn = SFX_ON;
+function ensureAudio() {
+  if (!actx) { actx = new AudioContext(); actx._out = buildOut(actx); }
+  if (actx.state === 'suspended') actx.resume();
+  updateSoundBtn();
+}
+function startSession() {
+  stopSession();
+  if (!actx || !soundOn || !playing) return;
+  session = actx.createGain(); session.connect(actx._out);
+  anchor = { ctx: actx.currentTime + 0.05, t: cur };
+  schedUntil = cur;
+}
+function stopSession() {
+  if (!session) return;
+  const g = session; session = null;
+  g.gain.setTargetAtTime(0, actx.currentTime, 0.015);
+  setTimeout(() => g.disconnect(), 300);
+}
+function schedule(t) {
+  if (!session) return;
+  const ahead = t + 0.25;
+  CUES.forEach(c => {
+    const ct = cueTime(c);
+    if (ct >= schedUntil && ct < ahead) playCue(actx, session, Math.max(actx.currentTime, anchor.ctx + (ct - anchor.t)), c);
+  });
+  schedUntil = ahead;
+}
+function updateSoundBtn() {
+  soundBtn.textContent = !actx ? '🔇 Activar sonido' : soundOn ? '🔊 Sonido' : '🔇 Silencio';
+  soundBtn.classList.toggle('on', !!actx && soundOn);
+}
+function fit() {
+  if (EXPORT) return;
+  const vp = $('#viewport');
+  $('#stage').style.transform = `translate(-50%, -50%) scale(${Math.min(vp.clientWidth / 1080, vp.clientHeight / 1920) * 0.98})`;
+}
+function show(t) {
+  cur = t; renderAt(t);
+  scrub.value = t;
+  clock.textContent = `${t.toFixed(2)} s · pulso ${Math.floor(t / SPB) + 1}/${BEATS} · ${BPM} BPM`;
+}
+function loop(now) {
+  if (!playing) return;
+  const t = session ? anchor.t + Math.max(0, actx.currentTime - anchor.ctx) : cur + (now - last) / 1000;
+  last = now;
+  if (t >= DURATION) { show(0); startSession(); requestAnimationFrame(loop); return; }
+  show(t); schedule(t);
+  requestAnimationFrame(loop);
+}
+function setPlaying(p) {
+  playing = p; playBtn.textContent = p ? '❚❚' : '▶︎';
+  if (p) { last = performance.now(); startSession(); requestAnimationFrame(loop); } else stopSession();
+}
+playBtn.onclick = () => { ensureAudio(); setPlaying(!playing); };
+$('#restart').onclick = () => { ensureAudio(); setPlaying(false); show(0); setPlaying(true); };
+scrub.oninput = () => { setPlaying(false); show(Number(scrub.value)); };
+soundBtn.onclick = () => {
+  if (!actx) { ensureAudio(); soundOn = true; } else { soundOn = !soundOn; updateSoundBtn(); }
+  if (soundOn && playing) startSession(); else stopSession();
+};
+const toggleSafe = () => { $('#safe').classList.toggle('on'); $('#safeBtn').classList.toggle('on'); };
+$('#safeBtn').onclick = toggleSafe;
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); ensureAudio(); setPlaying(!playing); }
+  if (e.code === 'ArrowRight') { setPlaying(false); show(Math.min(DURATION, cur + SPB)); }
+  if (e.code === 'ArrowLeft') { setPlaying(false); show(Math.max(0, cur - SPB)); }
+  if (e.code === 'KeyZ') toggleSafe();
+});
+addEventListener('resize', fit);
+
+document.fonts.ready.then(() => {
+  fit(); show(cur); updateSoundBtn();
+  window.__ready = true;
+  if (!EXPORT && !params.has('t')) setPlaying(true);
+});
+</script>
+</body>
+</html>

@@ -55,15 +55,16 @@
 .sv-search-form button {
   padding: 6px 13px;
   border-radius: 8px;
-  border: none;
-  background: var(--teal);
-  color: #06231d;
+  border: 1px solid #64766b;
+  background: #485c51;
+  color: #f2ede3;
   font-weight: 700;
   font-size: 0.82rem;
   cursor: pointer;
   white-space: nowrap;
 }
 .sv-search-form button:disabled { opacity: 0.5; cursor: default; }
+.sv-search-form button:hover:not(:disabled) { background: #566b60; }
 
 /* ── Formulario de crear sala ────────────────────── */
 .sv-create-form {
@@ -196,14 +197,14 @@
 .sv-join-btn {
   padding: 7px 16px;
   border-radius: 8px;
-  border: none;
-  background: var(--teal);
-  color: #06231d;
+  border: 1px solid #64766b;
+  background: #485c51;
+  color: #f2ede3;
   font-weight: 700;
   font-size: 0.82rem;
   cursor: pointer;
 }
-.sv-join-btn:hover:not(:disabled) { opacity: 0.88; }
+.sv-join-btn:hover:not(:disabled) { background: #566b60; }
 .sv-join-btn:disabled { opacity: 0.45; cursor: default; background: var(--d-border); color: var(--d-muted); }
 
 /* ── Sala de espera ──────────────────────────────── */

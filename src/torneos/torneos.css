@@ -17,7 +17,7 @@
   --tor-amber:     #ef9f2e;
   --tor-amber-hi:  #f7ad3f;
   --tor-amber-ink: #201400;
-  --tor-teal:      #34d3b4;
+  --tor-teal:      #87968c;
   --tor-err:       #ff8080;
 
   min-height: 100vh;
@@ -36,14 +36,10 @@
   --tor-muted:     #566159;
   --tor-border:    rgba(20, 30, 26, 0.10);
   --tor-border-hi: rgba(20, 30, 26, 0.16);
-  --tor-teal:      #0f8f78;
+  --tor-teal:      #5f7265;
 }
 
-/* .btn-primary global (styles.css) es el botón violeta/gradiente heredado
-   del diseño previo a la marca (ver anti-referencias de PRODUCT.md: "morado
-   neón casino" retirado a propósito) — mismo patrón que game.css/tutorial.css,
-   cada pantalla rediseñada lo sobreescribe localmente en vez de tocar el
-   global (usado también por pantallas viejas sin rediseñar todavía). */
+/* Este flujo conserva el ámbar de marca para su acción principal. */
 .tor-shell .btn-primary {
   width: auto;
   background: var(--tor-amber) !important;

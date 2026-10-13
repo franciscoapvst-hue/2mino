@@ -18,7 +18,7 @@
   --amber:       #ef9f2e;
   --amber-hi:    #f7ad3f;
   --amber-ink:   #201400;
-  --teal:        #34d3b4;
+  --teal:        #87968c;
 
   min-height: 100vh;
   background: var(--d-bg);
@@ -32,7 +32,7 @@
   --d-muted:     #566159;
   --d-border:    rgba(20, 30, 26, 0.10);
   --d-border-hi: rgba(20, 30, 26, 0.16);
-  --teal:        #0f8f78;
+  --teal:        #5f7265;
 }
 
 /* ── Layout móvil (base, mobile-first): topbar + drawer ── */

@@ -24,8 +24,8 @@ export function skinFichaDe(opciones: Record<string, unknown> | undefined): Skin
 // blanco, ya certificada (venía de DominoPiece.tsx). El 0 no dibuja pips.
 const PALETA_CLASICA: Record<Val, string> = {
   0: 'transparent',
-  1: '#dc2626', 2: '#2563eb', 3: '#16a34a',
-  4: '#b45309', 5: '#ea580c', 6: '#1e1b4b',
+  1: '#a74542', 2: '#48658f', 3: '#47714f',
+  4: '#85501f', 5: '#a54f2d', 6: '#36344f',
 };
 
 // Para la skin de números: el 0 SÍ se muestra (es lo divertido/legible de
