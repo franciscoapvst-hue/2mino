@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2mino · TikTok "Reto #1: ¿Cuántos puntos te llevas?"</title>
+<!--
+  Cuarto video de TikTok: un reto de dominó para que la gente comente su
+  respuesta. La solución va en el video siguiente. La canción la pone quien publica.
+
+  Guion en segundos (30 s):
+    0–2.5     gancho: "¿Cuántos puntos te llevas?" + cae el tablero
+    2.8–5.6   los otros tres: 1 ficha cada uno
+    5.6–8.2   tu mano (6 fichas)
+    8.2–11    regla 1: si pasan los tres (tocan la mesa: ¡paso!) → +30
+    11–13.6   regla 2: si cierras con capicúa → +30
+    14–24     cuenta atrás de 10 s, con pistas que van cambiando
+    24–30     "¡Tiempo!" → "Comenta tu respuesta" → 2mino.online
+
+  El reto (verificado con las reglas de ms-salas/src/game/logic.ts):
+    Puntas 3 y 2. Tu mano: [1|1] [1|3] [1|6] [2|6] [3|3] [6|6].
+    Contando el tablero faltan [0|0] [2|2] [5|5]: uno para cada jugador.
+    · Hay que tapar el 2 primero ([2|6] por el 2): quien tenga el [2|2] domina.
+    · No tapes el 3 ni el 6 antes de poner su doble, o te quedas con él.
+    · Se cierra con capicúa de verdad ([1|3] o [1|6] por las dos puntas).
+    Respuesta: 180 = 5 × 30 (pasan todos) + 30 (capicúa).
+    Ej.: [2|6] por el 2 → [3|3] → [1|3] → [1|1] → [6|6] → [1|6] (entra por el 1 y por el 6).
+    Solo 8 de las 66 formas de jugar la mano llegan a 180.
+
+  Controles: espacio = play/pausa · ←/→ = ±0.5 s · Z = zonas seguras.
+  ?export=1 deja el lienzo a 1:1 para exportar (ver exportar.py). ?sfx=0 apaga los efectos.
+-->
+<style>
+:root {
+  --bg: #0a0f0d;
+  --ink: #f2ede3;
+  --muted: #b6beb4;
+  --amber: #ef9f2e;
+  --amber-hi: #f7ad3f;
+  --amber-ink: #201400;
+  --teal: #34d3b4;
+  --red: #f05252;
+  --bone: #f1e8d6;
+  --pip: #20180f;
+  --font: "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #050706; color: var(--ink); font-family: var(--font); overflow: hidden; }
+
+#viewport { position: fixed; inset: 0 0 64px 0; overflow: hidden; }
+body.export #viewport { inset: 0; }
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1080px; height: 1920px; overflow: hidden;
+  background: var(--bg); transform-origin: center center;
+}
+body.export #stage { left: 0; top: 0; transform: none !important; }
+.layer { position: absolute; inset: 0; }
+
+.felt {
+  background:
+    radial-gradient(90% 55% at 22% 12%, rgba(239, 159, 46, 0.16) 0%, transparent 55%),
+    radial-gradient(120% 80% at 50% 52%, #143a2d 0%, #0c2219 55%, #06120d 100%);
+}
+.felt::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(75% 60% at 50% 52%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+#dim { background: rgba(6, 10, 8, 0.86); opacity: 0; }
+
+.c { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; opacity: 0; }
+.abs { position: absolute; left: 0; top: 0; opacity: 0; }
+
+.chip {
+  padding: 10px 30px 12px; border-radius: 34px; background: rgba(239, 159, 46, 0.15);
+  border: 2px solid rgba(239, 159, 46, 0.6); color: var(--amber-hi);
+  font-size: 38px; font-weight: 850; letter-spacing: 0.06em; font-variant-numeric: tabular-nums;
+}
+.chip.hot { background: var(--red); border-color: var(--red); color: #fff; }
+.title { font-size: 92px; font-weight: 900; letter-spacing: -0.045em; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6); }
+#barTrack { left: 150px; top: 476px; width: 700px; height: 12px; border-radius: 6px; background: rgba(242, 237, 227, 0.12); }
+#barFill { position: absolute; inset: 0; border-radius: 6px; background: var(--amber); transform-origin: left center; }
+#barFill.hot { background: var(--red); }
+
+.bone { display: block; width: 100%; height: 100%; overflow: visible; }
+.bone-body { fill: var(--bone); stroke: rgba(0, 0, 0, 0.12); stroke-width: 2; }
+.bone-div { stroke: rgba(30, 22, 12, 0.24); stroke-width: 4; stroke-linecap: round; }
+.bone .pip { fill: var(--pip); }
+.tile { position: absolute; left: 0; top: 0; opacity: 0; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+.vt { position: absolute; left: 0; top: 0; opacity: 0; width: 100px; height: 186px; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+.vt > div { position: absolute; left: 50%; top: 50%; width: 186px; height: 100px; transform: translate(-50%, -50%) rotate(90deg); }
+.endmark {
+  width: 66px; height: 66px; border-radius: 50%; border: 6px solid var(--amber-hi);
+  box-shadow: 0 0 26px rgba(247, 173, 63, 0.7), inset 0 0 12px rgba(247, 173, 63, 0.35);
+}
+
+.av {
+  width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 38px; font-weight: 800; background: var(--teal); color: #052019;
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.6), 0 0 0 5px rgba(10, 15, 13, 0.9);
+}
+.av.a { background: var(--amber); color: var(--amber-ink); }
+.back {
+  width: 36px; height: 64px; border-radius: 8px; background: linear-gradient(160deg, #2b6b55, #173f32);
+  border: 3px solid rgba(241, 232, 214, 0.85); box-shadow: 0 6px 10px rgba(0, 0, 0, 0.45);
+}
+.pl { font-size: 28px; font-weight: 800; color: var(--muted); }
+.msg { font-size: 54px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; text-align: center; }
+.msg em { font-style: normal; color: var(--amber-hi); }
+.rules { font-size: 34px; letter-spacing: 0; }
+.bubble {
+  padding: 6px 18px 8px; border-radius: 22px; background: rgba(242, 237, 227, 0.97); color: #16211d;
+  font-size: 30px; font-weight: 850; box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.7);
+}
+.stamp {
+  padding: 12px 44px 18px; border-radius: 30px; background: var(--amber); color: var(--amber-ink);
+  font-size: 120px; font-weight: 900; letter-spacing: -0.03em; line-height: 1; text-align: center;
+  box-shadow: 0 30px 60px -16px rgba(0, 0, 0, 0.75), 0 0 0 6px rgba(32, 20, 0, 0.9), 0 0 90px rgba(239, 159, 46, 0.5);
+}
+.stamp small { display: block; font-size: 40px; letter-spacing: 0.1em; margin-bottom: 6px; }
+
+/* Cierre */
+.big { font-size: 96px; font-weight: 900; letter-spacing: -0.04em; }
+.lockup { display: flex; align-items: center; gap: 30px; }
+.lockup svg { width: 120px; height: 120px; filter: drop-shadow(0 16px 30px rgba(239, 159, 46, 0.35)); }
+.wordmark { font-size: 120px; font-weight: 850; letter-spacing: -0.045em; line-height: 1; }
+.wordmark span { color: var(--amber); }
+.cta-btn {
+  padding: 30px 52px 34px; border-radius: 70px; background: var(--amber); color: var(--amber-ink);
+  font-size: 44px; font-weight: 850; box-shadow: 0 24px 60px -16px rgba(239, 159, 46, 0.75);
+}
+
+#safe { pointer-events: none; display: none; z-index: 50; }
+#safe.on { display: block; }
+#safe div { position: absolute; background: rgba(255, 40, 60, 0.22); border: 2px dashed rgba(255, 80, 90, 0.8); }
+
+#controls {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 64px; padding: 0 20px;
+  display: flex; align-items: center; gap: 14px; background: #0d1210;
+  border-top: 1px solid rgba(242, 237, 227, 0.08); font-size: 14px;
+}
+body.export #controls { display: none; }
+#controls button {
+  height: 38px; min-width: 38px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(242, 237, 227, 0.16); background: #18201d; color: var(--ink);
+  font: 600 14px var(--font); white-space: nowrap;
+}
+#controls button:hover { border-color: var(--amber); }
+#controls button.on { background: var(--amber); color: var(--amber-ink); border-color: var(--amber); }
+#scrub { flex: 1; min-width: 80px; accent-color: var(--amber); }
+#clock { font-variant-numeric: tabular-nums; min-width: 110px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="stage">
+    <div class="layer felt"></div>
+
+    <div class="c chip" id="chip" style="left:500px;top:198px">🧠 RETO #1</div>
+    <div class="c title" id="t1" style="left:500px;top:300px">¿Cuántos puntos</div>
+    <div class="c title" id="t2" style="left:500px;top:398px">te llevas? 🤔</div>
+    <div class="abs" id="barTrack"><div id="barFill"></div></div>
+
+    <div class="layer" id="board"></div>
+    <div class="layer" id="seats"></div>
+    <div class="layer" id="caps"></div>
+    <div class="layer" id="hand"></div>
+    <div class="c chip rules" id="rules" style="left:500px;top:1452px">Pasan todos = +30 · Capicúa = +30</div>
+    <div class="c stamp" id="stPass" style="left:500px;top:700px">+30</div>
+    <div class="c stamp" id="stCap" style="left:500px;top:700px"><small>CAPICÚA</small>+30</div>
+
+    <!-- Cierre -->
+    <div id="dim" class="layer"></div>
+    <div class="c big" id="o0" style="left:510px;top:820px;font-size:140px">⏰ ¡Tiempo!</div>
+    <div class="c big" id="o1" style="left:510px;top:590px;text-align:center;line-height:1.04">Comenta tu<br>respuesta 👇</div>
+    <div class="c" id="o2" style="left:510px;top:780px;font-size:52px;font-weight:700;color:var(--muted)">Solución en el próximo video 👀</div>
+    <div class="c lockup" id="o3" style="left:510px;top:985px">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="14" fill="#ef9f2e"/>
+        <rect x="9" y="19" width="46" height="26" rx="5" fill="#f1e8d6" stroke="rgba(0,0,0,0.15)" stroke-width="1.5"/>
+        <line x1="32" y1="21" x2="32" y2="43" stroke="rgba(30,22,12,0.25)" stroke-width="2" stroke-linecap="round"/>
+        <g fill="#20180f"><circle cx="16" cy="25" r="2.3"/><circle cx="16" cy="32" r="2.3"/><circle cx="16" cy="39" r="2.3"/><circle cx="25" cy="25" r="2.3"/><circle cx="25" cy="32" r="2.3"/><circle cx="25" cy="39" r="2.3"/><circle cx="39" cy="25" r="2.3"/><circle cx="39" cy="32" r="2.3"/><circle cx="39" cy="39" r="2.3"/><circle cx="48" cy="25" r="2.3"/><circle cx="48" cy="32" r="2.3"/><circle cx="48" cy="39" r="2.3"/></g>
+      </svg>
+      <span class="wordmark">2<span>mino</span></span>
+    </div>
+    <div class="c cta-btn" id="o4" style="left:510px;top:1175px">Ponte a prueba en <b>2mino.online</b></div>
+    <div class="c" id="o5" style="left:510px;top:1310px;font-size:40px;font-weight:650;color:var(--muted)">Gratis · Sin descargar · Sin registrarte</div>
+
+    <div id="safe" class="layer">
+      <div style="left:0;right:0;top:0;height:150px"></div>
+      <div style="left:0;right:0;bottom:0;height:380px"></div>
+      <div style="right:0;width:160px;top:150px;bottom:380px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <button id="play">▶︎</button>
+  <button id="restart" title="Desde el inicio">⟲</button>
+  <span id="clock"></span>
+  <input id="scrub" type="range" min="0" step="0.01" value="0">
+  <button id="soundBtn">🔇 Activar sonido</button>
+  <button id="safeBtn" title="Zonas seguras (Z)">Zonas seguras</button>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const SFX_ON = params.get('sfx') !== '0';
+
+// ── guion ──────────────────────────────────────────────────
+const T_BOARD = 0.5, BOARD_STEP = 0.09;     // caen las 19 fichas (0.5–2.3)
+const T_RINGS = 2.35;                        // se marcan las puntas
+const T_SEATS = 2.8;                         // los otros tres, 1 ficha cada uno
+const T_HAND = 5.8, HAND_STEP = 0.16;        // tu mano
+const T_PASS = 8.5, PASS_STEP = 0.35;        // los tres tocan la mesa: ¡paso!
+const T_PASS30 = T_PASS + 3 * PASS_STEP + 0.05;
+const T_CAP = 11.3;                          // capicúa: brillan las dos puntas y "+30"
+const T_RULES = 13.0;                        // resumen de las dos reglas
+const CD = 14, CD_LEN = 10;                  // cuenta atrás
+const OUT = CD + CD_LEN;                     // 24: "¡Tiempo!"
+const T_CTA = OUT + 1.1, T_LOGO = OUT + 2.4;
+const DURATION = 30;
+// Subtítulos (aparecen en el hueco entre los jugadores y tu mano)
+const CAPS = [
+  [2.8, 5.6, 'A cada uno de ellos<br>le queda <em>1 ficha</em>.'],
+  [5.6, 8.2, 'Te toca a ti.<br>Esta es tu mano 👇'],
+  [8.2, 11.0, 'Si pasan los tres y<br>vuelves a jugar: <em>+30</em>'],
+  [11.0, 13.6, 'Si cierras con<br>capicúa: <em>+30</em>'],
+  [13.6, 17.4, '¿Cuántos puntos haces<br><em>como máximo</em>? 🤔'],
+  [17.4, 21.0, 'Pista: cuenta las fichas<br>que <em>no se ven</em> 👀'],
+  [21.0, OUT, '¿Ya lo tienes? 😏'],
+];
+
+// El reto (ver comentario de cabecera). Cadena de izquierda a derecha: puntas 3 y 2.
+const CHAIN = [[3, 2], [2, 4], [4, 6], [6, 3], [3, 4], [4, 4], [4, 0], [0, 5], [5, 4], [4, 1],
+  [1, 5], [5, 6], [6, 0], [0, 2], [2, 1], [1, 0], [0, 3], [3, 5], [5, 2]];
+const MANO = [[1, 1], [1, 3], [1, 6], [2, 6], [3, 3], [6, 6]];
+
+// ── utilidades ─────────────────────────────────────────────
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const ease = {
+  out: p => 1 - Math.pow(1 - p, 3),
+  back: p => { const c1 = 2.2, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); },
+};
+const rand = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const css = (el, o, tf) => { el.style.opacity = o; if (tf !== undefined) el.style.transform = tf; };
+const base = el => (el.classList.contains('c') ? 'translate(-50%, -50%) ' : '');
+const html = (parent, s) => { const d = document.createElement('div'); d.innerHTML = s.trim(); const el = d.firstChild; parent.appendChild(el); return el; };
+
+function pop(el, t, at, { dur = 0.3, from = 0.6, y = 0, extra = '' } = {}) {
+  const p = prog(t, at, at + dur);
+  css(el, clamp(p * 3), `${base(el)}${extra}translateY(${(1 - ease.out(p)) * y}px) scale(${lerp(from, 1, clamp(ease.back(p), 0, 1.25))})`);
+  return p;
+}
+function slam(el, t, at, dur = 0.3) {
+  const p = prog(t, at, at + dur);
+  css(el, clamp(p * 4), `${base(el)}scale(${lerp(2.1, 1, ease.back(p))})`);
+}
+
+// ── fichas ─────────────────────────────────────────────────
+const PIPS = {
+  0: [], 1: [[.5, .5]], 2: [[.25, .25], [.75, .75]], 3: [[.25, .25], [.5, .5], [.75, .75]],
+  4: [[.25, .25], [.75, .25], [.25, .75], [.75, .75]],
+  5: [[.25, .25], [.75, .25], [.25, .75], [.75, .75], [.5, .5]],
+  6: [[.27, .22], [.27, .5], [.27, .78], [.73, .22], [.73, .5], [.73, .78]],
+};
+function boneSVG(a, b, h = 108) {
+  const half = (n, ox) => PIPS[n].map(([x, y]) => `<circle cx="${ox + 10 + x * 80}" cy="${h / 2 + (y - 0.5) * 80}" r="9"/>`).join('');
+  return `<svg class="bone" viewBox="0 0 200 ${h}"><rect class="bone-body" x="2" y="2" width="196" height="${h - 4}" rx="16"/>`
+    + `<line class="bone-div" x1="100" y1="16" x2="100" y2="${h - 16}"/><g class="pip">${half(a, 0)}${half(b, 100)}</g></svg>`;
+}
+
+// Mismo layout de serpiente que la app (computeLayout de src/components/game/SnakeBoard.tsx)
+function snakeLayout(tablero) {
+  const HW = 100, HH = 54, VW = 54, VH = 100, N = 5;
+  const LEFT = VW, RIGHT = LEFT + N * HW, YPAD = (VH - HH) / 2, ROW_STEP = 2 * VH - HH;
+  const esDoble = f => f.izqVal === f.derVal, anchoDe = f => (esDoble(f) ? VW : HW);
+  const pieces = []; let row = 0, cornersLeft = 0, turnX = 0, cursor = LEFT;
+  for (let i = 0; i < tablero.length; i++) {
+    const f = tablero[i], even = row % 2 === 0, w = anchoDe(f);
+    if (cornersLeft === 0) {
+      const cabe = even ? cursor + w <= RIGHT + 0.5 : cursor - w >= LEFT - 0.5;
+      const sig = tablero[i + 1];
+      const dobleJuntoAlGiro = cabe && esDoble(f) && sig !== undefined &&
+        (even ? cursor + w + anchoDe(sig) > RIGHT + 0.5 : cursor - w - anchoDe(sig) < LEFT - 0.5);
+      if (!cabe || dobleJuntoAlGiro) { cornersLeft = 2; turnX = even ? cursor : cursor - VW; }
+    }
+    if (cornersLeft > 0) {
+      pieces.push({ a: f.izqVal, b: f.derVal, v: true, x: turnX, y: YPAD + row * ROW_STEP + (cornersLeft === 2 ? 0 : VH), w: VW, h: VH, row });
+      if (--cornersLeft === 0) { row++; cursor = row % 2 === 0 ? turnX + VW : turnX; }
+      continue;
+    }
+    const rowTop = YPAD + row * ROW_STEP, x = even ? cursor : cursor - w;
+    if (esDoble(f)) pieces.push({ a: f.izqVal, b: f.derVal, v: true, x, y: rowTop - YPAD, w: VW, h: VH, row });
+    else pieces.push({ a: even ? f.izqVal : f.derVal, b: even ? f.derVal : f.izqVal, v: false, x, y: rowTop, w: HW, h: HH, row });
+    cursor += even ? w : -w;
+  }
+  return pieces;
+}
+
+// ── tablero ────────────────────────────────────────────────
+const K = 660 / 608, BX = 500 - 304 * K, BY = 492;     // 608 = ancho de la serpiente en unidades de la app
+const BW = 100 * K, BH = 54 * K;
+const toStage = (ux, uy) => ({ x: BX + ux * K, y: BY + uy * K });
+const pieces = snakeLayout(CHAIN.map(([izqVal, derVal]) => ({ izqVal, derVal })));
+const boardEl = $('#board');
+const BOARD = pieces.map((p, i) => {
+  const el = html(boardEl, `<div class="tile" style="width:${BW}px;height:${BH}px">${boneSVG(p.a, p.b)}</div>`);
+  return { el, ...toStage(p.x + p.w / 2, p.y + p.h / 2), r: p.v ? 90 : 0, at: T_BOARD + i * BOARD_STEP };
+});
+// Puntas libres: mitad izquierda de la primera; de la última, la mitad que mira hacia afuera
+const head = pieces[0], tail = pieces[pieces.length - 1];
+const ENDS = [
+  toStage(head.x + head.w / 4, head.y + head.h / 2),
+  tail.v ? toStage(tail.x + tail.w / 2, tail.y + tail.h * 3 / 4)
+    : toStage(tail.x + (tail.row % 2 ? 1 : 3) * tail.w / 4, tail.y + tail.h / 2),
+].map((pt, i) => ({ ...pt, el: html(boardEl, '<div class="abs endmark"></div>'), at: T_RINGS + i * 0.12 }));
+const boardBottom = BY + Math.max(...pieces.map(p => p.y + p.h)) * K;
+
+// ── los otros tres ─────────────────────────────────────────
+const SY = 960;
+const SEATS = [['J', 'Rival', 260, ''], ['A', 'Tu pareja', 500, 'a'], ['P', 'Rival', 740, '']].map(([ini, name, x, cls], i) => ({
+  x, at: T_SEATS + i * 0.15,
+  bubble: html($('#seats'), '<div class="c bubble" style="left:0;top:0;z-index:2">¡Paso! ✊</div>'),
+  av: html($('#seats'), `<div class="c av ${cls}" style="left:0;top:0">${ini}</div>`),
+  back: html($('#seats'), '<div class="c back" style="left:0;top:0"></div>'),
+  name: html($('#seats'), `<div class="c pl" style="left:0;top:0">${name}</div>`),
+}));
+
+const CAP_EL = CAPS.map(([a, b, h]) => ({ a, b, el: html($('#caps'), `<div class="c msg" style="left:500px;top:1120px">${h}</div>`) }));
+
+// ── tu mano ────────────────────────────────────────────────
+const HY = 1298, HSTEP = 116, HX0 = 500 - HSTEP * 2.5;
+const HAND = MANO.map(([a, b], i) => ({
+  el: html($('#hand'), `<div class="vt"><div>${boneSVG(a, b)}</div></div>`),
+  x: HX0 + i * HSTEP, at: T_HAND + i * HAND_STEP,
+}));
+
+// ── render ─────────────────────────────────────────────────
+function renderAt(t) {
+  t = clamp(t, 0, DURATION);
+
+  // Cabecera: "RETO #1" → cuenta atrás
+  const chip = $('#chip');
+  const left = Math.ceil(CD + CD_LEN - t - 1e-6);
+  const counting = t >= CD && t < OUT;
+  chip.textContent = counting ? `⏱ ${left}` : '🧠 RETO #1';
+  chip.classList.toggle('hot', counting && left <= 3);
+  if (counting) {
+    const k = t - (CD + (CD_LEN - left));                     // tiempo desde el último segundo
+    css(chip, 1, `${base(chip)}scale(${1 + 0.18 * Math.max(0, 1 - k / 0.18)})`);
+  } else pop(chip, t, 0.05, { dur: 0.3 });
+
+  slam($('#t1'), t, 0.1);
+  slam($('#t2'), t, 0.32);
+
+  const bp = prog(t, CD - 0.3, CD);
+  $('#barTrack').style.opacity = bp;
+  $('#barFill').style.transform = `scaleX(${1 - prog(t, CD, OUT)})`;
+  $('#barFill').classList.toggle('hot', t >= OUT - 3);
+
+  // Fichas del tablero: caen con un poco de giro
+  BOARD.forEach((b, i) => {
+    const p = prog(t, b.at, b.at + 0.22), e = ease.out(p);
+    const r = b.r + (1 - e) * (rand(i) * 30 - 15);
+    css(b.el, clamp(p * 2.5), `translate(${b.x - BW / 2}px, ${b.y - BH / 2 - (1 - e) * 90}px) rotate(${r}deg) scale(${lerp(1.3, 1, e)})`);
+  });
+  ENDS.forEach(e => {
+    const p = prog(t, e.at, e.at + 0.35);
+    const pulse = (t > e.at + 0.35 ? 1 + 0.06 * Math.sin((t - e.at) * 5) : 1)
+      * (t >= T_CAP && t < T_CAP + 1.3 ? 1 + 0.4 * Math.abs(Math.sin((t - T_CAP) * 7)) : 1);
+    css(e.el, clamp(p * 2), `translate(${e.x - 33}px, ${e.y - 33}px) scale(${lerp(1.8, 1, ease.out(p)) * pulse})`);
+  });
+
+  SEATS.forEach((s, i) => {
+    const kt = T_PASS + i * PASS_STEP, k = t - kt;                 // toca la mesa: ¡paso!
+    const hop = k >= 0 && k < 0.24 ? -14 * Math.sin(Math.PI * k / 0.24) : 0;
+    pop(s.av, t, s.at, { y: 20, extra: `translate(${s.x - 30}px, ${SY + hop}px) ` });
+    pop(s.bubble, t, kt, { y: -14, extra: `translate(${s.x - 30}px, ${SY + 70}px) ` });
+    s.bubble.style.opacity *= 1 - prog(t, T_PASS30 + 1.1, T_PASS30 + 1.3);
+    const pb = prog(t, s.at + 0.1, s.at + 0.32);
+    css(s.back, clamp(pb * 3), `translate(-50%, -50%) translate(${s.x + 48}px, ${SY - 30 * (1 - ease.out(pb))}px) rotate(${(1 - ease.out(pb)) * 25}deg)`);
+    pop(s.name, t, s.at + 0.05, { extra: `translate(${s.x}px, ${SY + 74}px) ` });
+    s.name.style.opacity *= 1 - Number(s.bubble.style.opacity);       // la burbuja tapa el nombre
+  });
+
+  CAP_EL.forEach(c => {
+    pop(c.el, t, c.a, { y: 26, from: 0.85, dur: 0.28 });
+    c.el.style.opacity *= 1 - prog(t, c.b - 0.15, c.b);
+  });
+
+  HAND.forEach((h, i) => {
+    const p = prog(t, h.at, h.at + 0.28), e = ease.out(p);
+    const r = (1 - e) * (rand(i + 40) * 24 - 12);
+    css(h.el, clamp(p * 3), `translate(${h.x - 50}px, ${HY - 93 + (1 - e) * 240}px) rotate(${r}deg)`);
+  });
+
+  pop($('#rules'), t, T_RULES, { y: 20 });
+  for (const [id, at, end] of [['#stPass', T_PASS30, T_PASS30 + 1.3], ['#stCap', T_CAP + 0.3, T_CAP + 1.9]]) {
+    const el = $(id), p = prog(t, at, at + 0.3);
+    css(el, clamp(p * 4) * (1 - prog(t, end - 0.2, end)), `${base(el)}rotate(-6deg) scale(${lerp(2.2, 1, ease.back(p))})`);
+  }
+
+  // Cierre
+  $('#dim').style.opacity = prog(t, OUT, OUT + 0.3);
+  slam($('#o0'), t, OUT + 0.05);
+  $('#o0').style.opacity *= 1 - prog(t, T_CTA - 0.2, T_CTA);
+  pop($('#o1'), t, T_CTA, { y: 30 });
+  pop($('#o2'), t, T_CTA + 0.25, { y: 20, from: 0.85 });
+  pop($('#o3'), t, T_LOGO);
+  pop($('#o4'), t, T_LOGO + 0.25, { y: 20 });
+  pop($('#o5'), t, T_LOGO + 0.45, { from: 0.9 });
+}
+window.renderAt = renderAt;
+window.DURATION = DURATION;
+
+// ── sonido ─────────────────────────────────────────────────
+// Efectos sintetizados, bajos: la canción en tendencia va encima en TikTok.
+const noiseCache = new WeakMap();
+function noiseFor(ctx) {
+  if (!noiseCache.has(ctx)) {
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = rand(i * 0.37) * 2 - 1;
+    noiseCache.set(ctx, buf);
+  }
+  return noiseCache.get(ctx);
+}
+function env(ctx, dest, w, peak, a, d) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, w); g.gain.exponentialRampToValueAtTime(peak, w + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, w + a + d); g.connect(dest); return g;
+}
+function osc(ctx, dest, w, dur, type, f0, f1 = f0) {
+  const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, w);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, w + dur);
+  o.connect(dest); o.start(w); o.stop(w + dur + 0.1); return o;
+}
+function nz(ctx, dest, w, dur, type, f0, f1 = f0, q = 1) {
+  const src = ctx.createBufferSource(); src.buffer = noiseFor(ctx);
+  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, w);
+  if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, w + dur);
+  src.connect(f); f.connect(dest); src.start(w); src.stop(w + dur + 0.1);
+}
+const SFX = {
+  pop(ctx, out, w, p = 1, g = 0.3) { osc(ctx, env(ctx, out, w, g, 0.005, 0.14), w, 0.08, 'sine', 500 * p, 900 * p); },
+  // Reloj: "tic" agudo en el segundo, "tac" más grave en el medio
+  tick(ctx, out, w, f = 2300, g = 0.1) {
+    osc(ctx, env(ctx, out, w, g, 0.001, 0.035), w, 0.035, 'sine', f);
+    nz(ctx, env(ctx, out, w, g * 0.6, 0.001, 0.02), w, 0.03, 'highpass', 5000);
+  },
+  whoosh(ctx, out, w, dur = 0.4, dir = 'up', g = 0.2) {
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, w); e.gain.linearRampToValueAtTime(g, w + dur * 0.6);
+    e.gain.exponentialRampToValueAtTime(0.0001, w + dur); e.connect(out);
+    nz(ctx, e, w, dur, 'bandpass', dir === 'up' ? 500 : 3200, dir === 'up' ? 4000 : 400, 0.9);
+  },
+  chime(ctx, out, w, notes, g = 0.14) {
+    notes.forEach((n, i) => {
+      const t = w + i * 0.07;
+      osc(ctx, env(ctx, out, t, g, 0.005, 0.7), t, 0.7, 'sine', n);
+      osc(ctx, env(ctx, out, t, g * 0.35, 0.005, 0.4), t, 0.4, 'sine', n * 2);
+    });
+  },
+  clack(ctx, out, w, k = 1) {
+    nz(ctx, env(ctx, out, w, 0.6 * k, 0.001, 0.05), w, 0.06, 'bandpass', 2600, 2600, 1.4);
+    osc(ctx, env(ctx, out, w, 0.3 * k, 0.001, 0.06), w, 0.06, 'triangle', 1100, 700);
+    osc(ctx, env(ctx, out, w, 0.45 * k, 0.002, 0.1), w, 0.1, 'sine', 160, 70);
+  },
+  // "¡Paso!": dos toques con los nudillos en la mesa
+  knock(ctx, out, w, k = 1) {
+    [0, 0.1].forEach((d, i) => {
+      const g = k * (i ? 0.75 : 1);
+      osc(ctx, env(ctx, out, w + d, 0.55 * g, 0.002, 0.08), w + d, 0.08, 'sine', 210, 120);
+      nz(ctx, env(ctx, out, w + d, 0.3 * g, 0.001, 0.04), w + d, 0.05, 'bandpass', 1100, 800, 2);
+    });
+  },
+  // Golpe del título: madera grave + ficha
+  thud(ctx, out, w, k = 1) {
+    osc(ctx, env(ctx, out, w, 0.7 * k, 0.003, 0.45), w, 0.4, 'sine', 110, 45);
+    SFX.clack(ctx, out, w, 0.9 * k);
+  },
+  // Se acabó el tiempo: acorde brillante
+  stinger(ctx, out, w) {
+    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+      const t = w + i * 0.035;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      lp.connect(env(ctx, out, t, 0.06, 0.01, 0.7)); osc(ctx, lp, t, 0.7, 'sawtooth', n);
+    });
+  },
+};
+const CUES = [
+  [0.05, 'whoosh', 0.3, 'up', 0.16], [0.13, 'thud', 1], [0.35, 'thud', 0.8],
+  ...BOARD.map((b, i) => [b.at + 0.18, 'clack', 0.22 + (i % 3) * 0.05]),
+  [T_RINGS, 'chime', [880, 1318.51], 0.07],
+  ...SEATS.map((s, i) => [s.at, 'pop', 0.9 + i * 0.12, 0.22]),
+  ...CAPS.slice(1).map(([a]) => [a, 'pop', 1.2, 0.16]),
+  ...HAND.map(h => [h.at + 0.2, 'clack', 0.55]),
+  ...[0, 1, 2].map(i => [T_PASS + i * PASS_STEP, 'knock', 1]),
+  [T_PASS30, 'thud', 0.8], [T_PASS30 + 0.02, 'chime', [783.99, 1174.66], 0.12],
+  [T_CAP, 'chime', [880, 1318.51], 0.09], [T_CAP + 0.3, 'thud', 0.8], [T_CAP + 0.32, 'chime', [987.77, 1318.51, 1975.53], 0.12],
+  [T_RULES, 'pop', 1.0],
+  ...[...Array(CD_LEN).keys()].flatMap(k => [[CD + k, 'tick', 2300, k >= CD_LEN - 3 ? 0.24 : 0.15], [CD + k + 0.5, 'tick', 1500, 0.09]]),
+  [OUT, 'stinger'], [OUT + 0.05, 'thud', 1], [T_CTA, 'whoosh', 0.4, 'up', 0.18], [T_CTA + 0.02, 'pop', 0.95], [T_CTA + 0.27, 'pop', 1.1],
+  [T_LOGO, 'chime', [783.99, 1174.66, 1567.98], 0.12], [T_LOGO + 0.27, 'pop', 1.0],
+];
+CUES.sort((a, b) => a[0] - b[0]);
+const playCue = (ctx, out, when, [, name, ...args]) => SFX[name](ctx, out, when, ...args);
+function buildOut(ctx) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.001;
+  const master = ctx.createGain(); master.gain.value = 0.5;
+  comp.connect(master); master.connect(ctx.destination);
+  return comp;
+}
+async function renderAudio() {
+  const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(sr * DURATION), sr);
+  const outNode = buildOut(ctx);
+  if (SFX_ON) CUES.forEach(c => playCue(ctx, outNode, c[0], c));
+  return encodeWav(await ctx.startRendering());
+}
+function encodeWav(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, v = new DataView(new ArrayBuffer(44 + len * ch * 2));
+  const str = (o, x) => [...x].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + len * ch * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * ch * 2, true);
+  v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, len * ch * 2, true);
+  const chans = [...Array(ch)].map((_, i) => buf.getChannelData(i));
+  let o = 44;
+  for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++, o += 2) v.setInt16(o, clamp(chans[c][i], -1, 1) * 0x7fff, true);
+  return new Blob([v], { type: 'audio/wav' });
+}
+window.renderAudio = renderAudio;
+
+// ── reproducción ───────────────────────────────────────────
+const EXPORT = params.has('export');
+if (EXPORT) document.body.classList.add('export');
+let cur = Number(params.get('t')) || 0, playing = false, last = 0;
+const scrub = $('#scrub'), clock = $('#clock'), playBtn = $('#play'), soundBtn = $('#soundBtn');
+scrub.max = DURATION;
+
+let actx = null, session = null, anchor = null, schedUntil = 0, soundOn = SFX_ON;
+function ensureAudio() {
+  if (!actx) { actx = new AudioContext(); actx._out = buildOut(actx); }
+  if (actx.state === 'suspended') actx.resume();
+  updateSoundBtn();
+}
+function startSession() {
+  stopSession();
+  if (!actx || !soundOn || !playing) return;
+  session = actx.createGain(); session.connect(actx._out);
+  anchor = { ctx: actx.currentTime + 0.05, t: cur };
+  schedUntil = cur;
+}
+function stopSession() {
+  if (!session) return;
+  const g = session; session = null;
+  g.gain.setTargetAtTime(0, actx.currentTime, 0.015);
+  setTimeout(() => g.disconnect(), 300);
+}
+function schedule(t) {
+  if (!session) return;
+  const ahead = t + 0.25;
+  CUES.forEach(c => {
+    if (c[0] >= schedUntil && c[0] < ahead) playCue(actx, session, Math.max(actx.currentTime, anchor.ctx + (c[0] - anchor.t)), c);
+  });
+  schedUntil = ahead;
+}
+function updateSoundBtn() {
+  soundBtn.textContent = !actx ? '🔇 Activar sonido' : soundOn ? '🔊 Sonido' : '🔇 Silencio';
+  soundBtn.classList.toggle('on', !!actx && soundOn);
+}
+function fit() {
+  if (EXPORT) return;
+  const vp = $('#viewport');
+  $('#stage').style.transform = `translate(-50%, -50%) scale(${Math.min(vp.clientWidth / 1080, vp.clientHeight / 1920) * 0.98})`;
+}
+function show(t) {
+  cur = t; renderAt(t);
+  scrub.value = t; clock.textContent = `${t.toFixed(2)} / ${DURATION.toFixed(2)}`;
+}
+function loop(now) {
+  if (!playing) return;
+  const t = session ? anchor.t + Math.max(0, actx.currentTime - anchor.ctx) : cur + (now - last) / 1000;
+  last = now;
+  if (t >= DURATION) { show(0); startSession(); requestAnimationFrame(loop); return; }
+  show(t); schedule(t);
+  requestAnimationFrame(loop);
+}
+function setPlaying(p) {
+  playing = p; playBtn.textContent = p ? '❚❚' : '▶︎';
+  if (p) { last = performance.now(); startSession(); requestAnimationFrame(loop); } else stopSession();
+}
+playBtn.onclick = () => { ensureAudio(); setPlaying(!playing); };
+$('#restart').onclick = () => { ensureAudio(); setPlaying(false); show(0); setPlaying(true); };
+scrub.oninput = () => { setPlaying(false); show(Number(scrub.value)); };
+soundBtn.onclick = () => {
+  if (!actx) { ensureAudio(); soundOn = true; } else { soundOn = !soundOn; updateSoundBtn(); }
+  if (soundOn && playing) startSession(); else stopSession();
+};
+const toggleSafe = () => { $('#safe').classList.toggle('on'); $('#safeBtn').classList.toggle('on'); };
+$('#safeBtn').onclick = toggleSafe;
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); ensureAudio(); setPlaying(!playing); }
+  if (e.code === 'ArrowRight') { setPlaying(false); show(Math.min(DURATION, cur + 0.5)); }
+  if (e.code === 'ArrowLeft') { setPlaying(false); show(Math.max(0, cur - 0.5)); }
+  if (e.code === 'KeyZ') toggleSafe();
+});
+addEventListener('resize', fit);
+
+document.fonts.ready.then(() => {
+  fit(); show(cur); updateSoundBtn();
+  window.__ready = true;
+  if (!EXPORT && !params.has('t')) setPlaying(true);
+});
+</script>
+</body>
+</html>
